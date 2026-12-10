@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BLI Bus Line Simulator</title>
+<meta name="claude:search" content="An interactive bus line simulator that scores routes with the Bus Line Index (BLI), a weighted 0 to 100 equation built from usage, potential usage, accessibility, trip time, number of stops and route distance, with reference targets for dense urban, urban, suburban and rural areas. Users build up to six scenarios in miles or kilometres, paste real stop lists, run repeated simulated days, watch buses on an animated strip map, read load profiles, run sensitivity sweeps and check error against observed data. Looks like a transit strip map and timetable board.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a transit planner's working tool, clear and calm.
+   IDEA: a bus route strip map and timetable board at a station.
+   PICTURE: the live strip map with buses, stop queues and a day timeline, beside the scoreboard.
+   COLOUR and TYPE: white ground, night-ink sign band, one route colour per scenario; Overpass (highway-sign lettering).
+   LAYOUT: sign band (scoreboard + map), scenarios and inputs, results, sensitivity, the equation, save and load. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101318);--ink:light-dark(#14171c,#eceff3);--mute:light-dark(#5b626c,#9aa3ad);--line:light-dark(#dde1e6,#2a3038);--panel:light-dark(#f4f6f8,#171b21);--sign:#12161c;--sign2:#1b2028;--signink:#f4f6f8;--signmute:#a9b2bd;
+--c0:light-dark(#257de0,#338ced);--c1:light-dark(#f47230,#e76624);--c2:light-dark(#00b894,#00a888);--c3:light-dark(#f2a600,#d28e05);--c4:light-dark(#ee7fac,#e24d8b);--c5:light-dark(#008a17,#0aac23)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+h1,h2,h3{line-height:1.08;text-wrap:balance;margin:0 0 .4em}h2{font-size:clamp(26px,3vw,34px);font-weight:800}h3{font-size:19px;font-weight:800;margin-top:1.4em}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}.rule{border-top:1px solid var(--line)}
+.fig{position:relative;min-height:300px}.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+button,select,input,textarea{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;font-weight:600}
+button.go{background:var(--c0);border-color:var(--c0);color:#fff}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--c0);outline-offset:2px}
+.muted{color:var(--mute)}.small{font-size:13px}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.between{justify-content:space-between}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.sign{background:var(--sign);color:var(--signink)}
+.sign h1{font-size:clamp(32px,4.4vw,50px);font-weight:800;margin:0}
+.sign .sub{color:var(--signmute);max-width:78ch;margin:.35em 0 .9em}.kick{color:var(--signmute);font-size:14px;margin:0 0 .4em}
+.toc{display:flex;gap:6px 18px;margin:0 0 1.2em;padding-bottom:4px}.toc a{flex:none;color:#fff;font-size:15px;text-underline-offset:4px;padding:8px 0}
+.top{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px}
+.panel{background:var(--sign2);border-radius:14px;padding:14px 16px}
+.maphead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;font-size:14px;color:var(--signmute)}.maphead b{color:#fff;font-size:17px}
+#mapName{font-weight:800;color:#fff;font-size:16px}
+.map .fig{min-height:270px}
+.legend{font-size:13px;color:var(--signmute);margin-top:6px}
+.board h3{margin:0 0 8px;color:#fff;font-size:16px}
+.sb{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-top:1px solid #2c333d;cursor:pointer;background:none;border-inline:0;border-bottom:0;color:inherit;text-align:left;width:100%;min-height:0;border-radius:0;font-weight:400}
+.sb:first-of-type{border-top:0}.sb[aria-pressed=true] .nm{text-decoration:underline;text-underline-offset:4px}
+.sb .chip{grid-row:1/3;border-radius:4px;background:var(--c)}
+.sb .nm{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sb .env{font-size:13px;color:var(--signmute)}
+.sb .v{grid-row:1/3;grid-column:3;font-size:clamp(30px,3.4vw,40px);font-weight:800;line-height:1;align-self:center;text-align:right}
+.sb .track{grid-column:2;position:relative;height:8px;background:#2c333d;border-radius:4px;margin-top:6px}
+.sb .track i{position:absolute;inset:0 auto 0 0;background:var(--c);border-radius:4px}
+.sb .track s{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--sign2)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;align-items:center}
+.ctl label{color:var(--signmute);font-size:14px;display:flex;gap:8px;align-items:center}
+.ctl select{min-height:44px;border-radius:8px;background:var(--sign2);color:#fff;border:1px solid #3a424d;padding:0 8px}
+.ctl button{background:var(--sign2);color:#fff;border-color:#3a424d}.ctl button.go{background:var(--c0);border-color:var(--c0)}
+.status{font-size:14px;color:var(--signmute);min-height:1.4em;margin-top:8px}
+@media(max-width:900px){.top{grid-template-columns:1fr}}
+</style>
+<header class="sign band"><div class="wrap">
+  <p class="kick">AP Research · Online research instrument · Version 1.0, December 2026</p>
+  <h1>The Bus Line Index (BLI) simulator</h1>
+  <p class="sub">An instrument for a design-based study of bus transit in Maryland. It simulates one service day of a bus line, scores the line with the Bus Line Index from 0 to 100, and compares the current Route 115 (Perry Hall to Downtown Baltimore) with a proposed redesign. Results load automatically using 10 simulated days and random seed 1.</p>
+  <nav class="toc scroll" aria-label="Sections"><a href="#purpose">1. Purpose</a><a href="#equation">2. Equation</a><a href="#method">3. Method</a><a href="#data">4. Data</a><a href="#results">5. Results</a><a href="#sensitivity">6. Sensitivity</a><a href="#limitations">7. Limitations</a><a href="#inputs">8. Inputs</a><a href="#references">References</a></nav>
+  <div class="top">
+    <div class="panel map">
+      <p class="cap dark"><b>Figure 1</b><br><i>Simulated service day for each scenario</i></p><div class="maphead"><span id="mapName"></span><span>Clock <b id="lvClock">—</b></span></div>
+      <div class="fig"><canvas id="cv" role="img" aria-label="Figure 1: strip map of each bus line. Press Watch all lines to animate buses and waiting riders over one service day."></canvas></div>
+      <div class="legend" id="mapLegend"></div>
+    </div>
+    <div class="panel board"><p class="cap dark"><b>Table 1</b><br><i>BLI score for each scenario</i></p><div id="board"></div>
+      <p class="small" style="color:var(--signmute);margin:8px 0 0"><i>Note.</i> Bands: below 40 weak, 40–59 needs improvement, 60–79 adequate, 80 and above strong. Tick marks show 40, 60 and 80. These bands are working thresholds set for this study. ± is one standard deviation across runs.</p></div>
+  </div>
+  <div class="ctl">
+    <button class="go" id="run">Run all scenarios</button>
+    <label>Runs <select id="reps"><option>1</option><option>5</option><option selected>10</option><option>30</option></select></label>
+    <label>Seed <select id="seed"><option>1</option><option>2</option><option>3</option><option>42</option></select></label>
+    <button id="watch">Watch all lines</button>
+    <label>Speed <select id="spd"><option value="1">300×</option><option value="3" selected>900×</option><option value="12">3600×</option></select></label>
+  </div>
+  <div class="status" id="status" role="status"></div>
+</div></header>
+<style>
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips button span{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-right:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px;align-items:start}
+details{border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+summary{cursor:pointer;font-weight:800;padding:12px 16px;min-height:44px;list-style-position:inside}
+details>div{padding:0 16px 12px}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:4px 10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.f:last-child{border:0}.f label{font-size:15px}.f .u{font-size:13px;color:var(--mute);display:block}
+.f input,.f select,.f textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink)}
+.f input[type=number]{text-align:right}.f textarea{grid-column:1/-1;min-height:120px;padding:8px 10px;font:14px/1.45 ui-monospace,monospace}
+.f.wide{grid-template-columns:1fr}.f .h{grid-column:1/-1;font-size:13px;color:var(--mute)}
+.addrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.addrow select{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 8px}
+.wts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:10px;margin-top:8px}
+.wts label{display:grid;gap:4px;font-size:14px}.wts input{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink);text-align:right}
+</style><style>
+.dots{display:grid;gap:4px;margin:6px 0 10px}
+.dr{display:grid;grid-template-columns:190px minmax(0,1fr);gap:12px;align-items:center;min-height:40px}
+.dr .tk{position:relative;height:30px;border-bottom:1px solid var(--line)}
+.dr .tk b{position:absolute;width:14px;height:14px;border-radius:50%;background:var(--c);border:2px solid var(--bg);transform:translate(-50%,-50%)}
+.axis{display:grid;grid-template-columns:190px minmax(0,1fr);gap:12px;font-size:13px;color:var(--mute)}
+.axis div{display:flex;justify-content:space-between}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:6px 0}.key span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--c);margin-right:6px;vertical-align:-1px}
+.two{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px}
+.lp .fig{min-height:280px}.hr{display:flex;align-items:flex-end;gap:2px;height:200px;border-bottom:1px solid var(--line);margin-top:20px}
+.hr i{flex:1;background:var(--c);border-radius:3px 3px 0 0;min-height:1px}.hrx{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+table{border-collapse:collapse;width:100%;min-width:560px}th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal;min-width:220px}thead th{font-size:14px;color:var(--mute);font-weight:600}
+tr.grp td{font-weight:800;padding-top:18px;border-bottom:2px solid var(--ink)}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:6px;display:none;white-space:nowrap;z-index:2}
+textarea.out{width:100%;min-height:120px;margin-top:10px;display:none;font:13px/1.4 ui-monospace,monospace;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
+@media(max-width:800px){.two{grid-template-columns:1fr}.dr,.axis{grid-template-columns:120px minmax(0,1fr)}}
+</style><style>.sw .fig{min-height:340px;margin-top:8px}.sw select{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 8px}</style><style>
+.eq{background:var(--panel);border-radius:14px;padding:18px 20px;overflow-x:auto}
+.eq .big{font-size:clamp(19px,2.5vw,27px);font-weight:800;white-space:nowrap}
+dl.terms{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr);gap:12px 18px;margin:20px 0}
+dl.terms dt{font-weight:800}dl.terms dd{margin:0;max-width:78ch}
+.notes li{margin-bottom:6px;max-width:80ch}
+@media(max-width:600px){dl.terms{grid-template-columns:1fr}dl.terms dd{margin-bottom:8px}}
+</style><style>.src li{margin-bottom:6px;max-width:85ch}</style><style>#ioBox{display:block;min-height:140px}</style><style>
+.narrow{max-width:900px}
+.cap{margin:22px 0 8px;font-size:16px;line-height:1.4}.cap.dark{margin:0 0 8px;color:#fff}.cap.dark i{color:var(--signmute)}
+caption{text-align:left;padding:0 0 10px;font-size:16px;line-height:1.4;caption-side:top}
+.steps li{margin-bottom:8px;max-width:80ch}
+.eq .big2{font-size:clamp(16px,2vw,20px);font-weight:600;margin-top:8px;white-space:nowrap}
+.eqs{margin:18px 0;padding:6px 20px;border-inline-start:4px solid var(--c0);overflow-x:auto}.eqs p{margin:6px 0;white-space:nowrap;font-size:17px}.eqs .gap{margin-top:16px}
+table.vars td:first-child{white-space:nowrap;min-width:0;font-weight:600}table.vars td,table.vars th{white-space:normal;text-align:left}
+.refs p{padding-left:2.2em;text-indent:-2.2em;margin:0 0 12px;max-width:85ch;overflow-wrap:anywhere}
+@media print{.sign{background:#fff;color:#000}.sign *{color:#000!important}.panel{background:#fff;border:1px solid #999}.ctl,.toc,#inputs,#save-sec,button,.addrow,select{display:none!important}.band{padding:16px 0}section{break-inside:avoid-page}}
+</style>
+<section class="band" id="purpose"><div class="wrap narrow">
+  <h2>1. Purpose and how to use this instrument</h2>
+  <p>Bus service in the United States is planned in many different ways, and no single measure compares one route with another. The Bus Line Index (BLI) combines six factors into one score from 0 to 100: usage, potential usage, accessibility, trip time, number of stops and total distance. This page puts the BLI into practice. A simulation produces each factor from a model of real riders and buses, so a proposed change can be tested before it is built.</p>
+  <ol class="steps">
+    <li>Read the scores in Table 1. They were produced when the page opened.</li>
+    <li>Press <b>Watch all lines</b> to see one simulated day (Figure 1). Each scenario has its own colour.</li>
+    <li>Compare the six sub-scores (Figure 2) and every measure (Table 5).</li>
+    <li>Change any input in Section 8 and press <b>Run all scenarios</b> to test your own version.</li>
+    <li>Use the same seed and number of runs to reproduce any result exactly.</li>
+  </ol>
+</div></section>
+<section class="band rule" id="equation"><div class="wrap narrow">
+  <h2>2. The Bus Line Index equation</h2>
+  <div class="eq"><div class="big">BLI = 100 × (w<sub>U</sub>S<sub>U</sub> + w<sub>P</sub>S<sub>P</sub> + w<sub>A</sub>S<sub>A</sub> + w<sub>T</sub>S<sub>T</sub> + w<sub>S</sub>S<sub>S</sub> + w<sub>L</sub>S<sub>L</sub>) ÷ Σw</div>
+  <div class="big2" id="eqBig"></div>
+  <p class="small muted" style="margin:.6em 0 0">Each S is a sub-score from 0 (worst) to 1 (best), so the BLI runs from 0 to 100. The second line shows the weights currently in use as shares of their total.</p></div>
+  <div class="eqs">
+    <p>S<sub>U</sub> = min(1, (R<sub>day</sub> ÷ P<sub>trips</sub>) ÷ r<sub>ref</sub>)</p>
+    <p>S<sub>P</sub> = min(1, (P<sub>trips</sub> ÷ Pop<sub>region</sub>) ÷ p<sub>ref</sub>)</p>
+    <p>S<sub>A</sub> = A ÷ 10</p>
+    <p>S<sub>T</sub> = min(1, T<sub>car</sub> ÷ T<sub>bus</sub>)</p>
+    <p>S<sub>S</sub> = min(d, d<sub>target</sub>) ÷ max(d, d<sub>target</sub>), where d = D ÷ (n − 1)</p>
+    <p>S<sub>L</sub> = min(1, (R<sub>day</sub> ÷ D) ÷ k<sub>ref</sub>)</p>
+    <p class="gap">R<sub>day</sub> = R<sub>weekday</sub> × (days<sub>wk</sub> + days<sub>we</sub> × f<sub>we</sub>) ÷ 7</p>
+    <p>P<sub>trips</sub> = Pop<sub>walk</sub> × trips<sub>person</sub> × share<sub>line</sub></p>
+    <p>T<sub>bus</sub> = T<sub>walk</sub> + T<sub>wait</sub> + T<sub>sched</sub> + T<sub>ride</sub></p>
+    <p>T<sub>car</sub> = D<sub>trip</sub> ÷ v<sub>car</sub> + T<sub>park</sub></p>
+  </div>
+  <div class="scroll"><table class="vars"><caption><b>Table 2</b><br><i>Variables in the BLI equation</i></caption>
+  <thead><tr><th>Symbol</th><th>Meaning</th></tr></thead><tbody>
+  <tr><td>S<sub>U</sub></td><td>Usage: the share of potential trips the line carries. R<sub>day</sub> ÷ P<sub>trips</sub> equals usage % of the region ÷ potential usage % of the region.</td></tr>
+  <tr><td>S<sub>P</sub></td><td>Potential usage: whether the line runs where people travel</td></tr>
+  <tr><td>S<sub>A</sub></td><td>Accessibility, from the researcher's 0–10 scale (A)</td></tr>
+  <tr><td>S<sub>T</sub></td><td>Trip time compared with driving the same trip</td></tr>
+  <tr><td>S<sub>S</sub></td><td>Number of stops, judged by how close the stop spacing is to the target</td></tr>
+  <tr><td>S<sub>L</sub></td><td>Total distance, judged by riders carried per mile of route</td></tr>
+  <tr><td>w<sub>U</sub> … w<sub>L</sub></td><td>Weights (default 20, 15, 20, 20, 10, 15)</td></tr>
+  <tr><td>R<sub>weekday</sub>, R<sub>day</sub></td><td>Riders per weekday; average riders per day across the week</td></tr>
+  <tr><td>days<sub>wk</sub>, days<sub>we</sub>, f<sub>we</sub></td><td>Weekdays served, weekend days served, weekend demand as a share of a weekday</td></tr>
+  <tr><td>P<sub>trips</sub>, Pop<sub>region</sub>, Pop<sub>walk</sub></td><td>Potential trips per day; region population; people within walking distance of a stop</td></tr>
+  <tr><td>trips<sub>person</sub>, share<sub>line</sub></td><td>Trips per person per day; share of trips the line could serve</td></tr>
+  <tr><td>T<sub>bus</sub>, T<sub>car</sub></td><td>Door-to-door bus trip time; car trip time</td></tr>
+  <tr><td>T<sub>walk</sub>, T<sub>wait</sub>, T<sub>sched</sub>, T<sub>ride</sub></td><td>Walking, waiting at the stop, schedule delay, riding</td></tr>
+  <tr><td>D<sub>trip</sub>, v<sub>car</sub>, T<sub>park</sub></td><td>Trip length, driving speed, parking time</td></tr>
+  <tr><td>D, n, d</td><td>Route length, number of stops, average stop spacing</td></tr>
+  <tr><td>r<sub>ref</sub>, p<sub>ref</sub>, d<sub>target</sub>, k<sub>ref</sub></td><td>Targets for the environment (Table 3)</td></tr>
+  </tbody></table></div>
+  <div class="scroll"><table id="envTbl"><caption><b>Table 3</b><br><i>Reference targets by environment</i></caption><thead></thead><tbody></tbody></table></div>
+  <p class="small muted"><i>Note.</i> Each target is the value that earns a sub-score of 1. They are working estimates for this study, not published standards. Every sub-score is capped at 1.</p>
+</div></section>
+<section class="band rule" id="method"><div class="wrap narrow">
+  <h2>3. Simulation method</h2>
+  <p>The simulation is an agent-based model written in JavaScript. Each simulated day runs in 5-second steps and follows every rider and bus.</p>
+  <ol class="steps">
+    <li><b>Potential trips.</b> People within walking distance of a stop (¼ mile in suburbs) make trips through the day, with morning and evening peaks. Overlapping walking areas around nearby stops are counted once.</li>
+    <li><b>Mode choice.</b> Each person compares the bus with driving and takes the bus with probability c<sub>max</sub> × (1 − e + e·A/10) × min(1, T<sub>car</sub> ÷ T<sub>bus</sub>)<sup>β</sup>. So ridership is produced by the model, not typed in. Because A appears here and as S<sub>A</sub>, accessibility affects the BLI twice. The setting e controls how strong this effect is.</li>
+    <li><b>Service.</b> Buses leave each terminal on a real timetable or a headway. They slow down for random traffic, wait while riders board and get off, and leave riders behind when full.</li>
+    <li><b>Timing.</b> A rider takes the bus closest to when they want to travel, earlier or later, but only if it is within one hour. Otherwise the trip is lost. In rush hours, a set share of trips head in the main commuting direction.</li>
+    <li><b>Waiting.</b> When buses come every 15 minutes or less often, riders plan around the timetable. They arrive 2–8 minutes early, and a schedule delay of headway ÷ 4 is added to their trip time.</li>
+    <li><b>Scoring.</b> The measured riders and trip times become the six sub-scores. The mean and standard deviation are reported over repeated days with different random seeds.</li>
+    <li><b>Validation.</b> % error = |simulated − observed| ÷ observed, for weekday riders and end-to-end run time.</li>
+  </ol>
+</div></section>
+<section class="band rule" id="data"><div class="wrap narrow">
+  <h2>4. Data and calibration for Route 115</h2>
+  <p>The “Route 115 now” scenario uses the public data below. Values not listed are working estimates, noted under Limitations. The “Route 115 proposed” scenario keeps the same corridor and changes the service, stops, accessibility and speed.</p>
+  <ul class="src">
+    <li><b>Stops and timetable:</b> 30 stops toward Downtown and 31 toward Perry Hall. Weekday trips leave Perry Hall Blvd &amp; Haylock Ct at 6:10, 6:45, 7:13 and 7:42 am, and leave Saratoga St &amp; Paca St at 4:13, 4:35, 4:55 and 5:15 pm. The 6:10 trip takes 45 minutes and the 4:13 trip takes 55. <a href="https://www.mta.maryland.gov/schedule/115">MTA schedule</a>.</li>
+    <li><b>Length:</b> 13.2 miles, weekday rush hours only. Ridership was 47,088 in 2023 and 53,768 in 2024. 53,768 ÷ about 251 weekdays ≈ 214 riders per weekday, which is the observed value used for validation. Source: Wikipedia list of MTA bus routes, to be checked against MTA ridership data (<a href="https://www.mta.maryland.gov/performance-improvement">MTA performance page</a>).</li>
+    <li><b>Perry Hall (the region):</b> 29,409 people (2020 Census) on 6.94 square miles, or 4,239 people per square mile. 1.9% of workers commute by transit, 3.3% of households have no vehicle, and the average commute is 28.9 minutes (ACS 2020–2024). Sources: <a href="https://planning.maryland.gov/MSDC/Documents/Census/Census2020/DHC/PLACE_2460975.pdf">2020 Census profile</a>, <a href="https://planning.maryland.gov/MSDC/Documents/American_Community_Survey/2020-2024/PLACE_2460975_ACS_2020-2024.PDF">ACS 2020–2024 profile</a>.</li>
+        <li><b>Calibration:</b> bus speed (19 mph) and the highest share choosing the bus (0.75) were tuned until the model matched the observed 214 riders per weekday and a 50-minute run. 75% of rush-hour trips are assumed to head toward Downtown in the morning and back in the evening, because Route 115 is a commuter route.</li>
+  </ul>
+</div></section><section class="band rule" id="results"><div class="wrap">
+  <div class="row between"><h2>5. Results</h2><button id="copy">Copy results as CSV</button></div>
+  <p class="muted" id="resNote">Press “Run all scenarios” to fill this in. Values are averages over all runs.</p>
+  <p class="cap"><b>Figure 2</b><br><i>Sub-scores for each scenario (0 = worst, 1 = best)</i></p>
+  <div class="key" id="key1"></div>
+  <div class="dots" id="dots"></div>
+  <div class="axis"><span></span><div><span>0</span><span>0.25</span><span>0.5</span><span>0.75</span><span>1</span></div></div>
+  <div class="two lp">
+    <div><p class="cap"><b>Figure 3</b><br><i id="lpTitle">Riders on board along the route</i></p><p class="small muted" style="margin:0">Average riders on a bus as it leaves each stop, for the scenario selected in Table 1. Solid line: toward the end terminal; dashed line: the return trip.</p>
+      <div class="fig" id="lpFig"><svg id="lp" role="img" aria-label="Load profile"></svg><div class="tip" id="lpTip"></div></div></div>
+    <div><p class="cap"><b>Figure 4</b><br><i id="hrTitle">Boardings by hour</i></p><p class="small muted" style="margin:0">All stops and both directions, for the selected line.</p>
+      <div class="hr" id="hr" role="img" aria-label="Figure 4: boardings by hour"></div><div class="hrx"><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div></div>
+  </div>
+  <div class="scroll"><table id="tbl"><caption><b>Table 5</b><br><i>Every measure for each scenario</i></caption><thead></thead><tbody></tbody></table></div>
+  <textarea class="out" id="csvBox" readonly aria-label="CSV results"></textarea>
+</div></section><section class="band rule sw" id="sensitivity"><div class="wrap">
+  <h2>6. Sensitivity analysis</h2>
+  <p class="muted">Changes one input across a range, holds everything else fixed, and re-scores every scenario (3 runs per point). It shows the best number of stops or headway, and how much the accessibility rating changes the result. Sweeping stops uses evenly spaced stops, even if you entered a stop list.</p>
+  <div class="row"><select id="swVar" aria-label="Input to vary"><option value="n">Number of stops</option><option value="h">Headway (minutes)</option><option value="A">Accessibility scale</option></select><button id="sweep">Run sensitivity sweep</button></div>
+  <p class="cap"><b>Figure 5</b><br><i>BLI as one input changes</i></p><div class="key" id="key2"></div>
+  <div class="fig" id="swFig"><svg id="sw" role="img" aria-label="BLI sensitivity chart"></svg><div class="tip" id="swTip"></div></div>
+</div></section><section class="band rule" id="limitations"><div class="wrap narrow">
+  <h2>7. Limitations</h2>
+  <ul class="steps">
+    <li>The targets in Table 3, the weights and the accessibility rating are the researcher's choices. Section 6 shows how much each one changes the result.</li>
+    <li>The BLI has no cost term. The proposed Route 115 needs more buses and trips than today, which is not reflected in its score.</li>
+    <li>Treating Perry Hall as the region leaves out the Baltimore neighbourhoods the route also passes through.</li>
+    <li>Stop distances are estimated from a map, and ridership is a yearly total divided by weekdays.</li>
+    <li>Riders choose between bus and car only. Walking, cycling and other transit routes are not modelled.</li>
+  </ul>
+</div></section>
+<section class="band rule" id="inputs"><div class="wrap">
+  <h2>8. Scenario inputs</h2>
+  <p class="muted">Each scenario is one bus line in one place. Pick an environment to load reference targets that fit that kind of place, so a rural route isn't judged against a city one. Each value used for Route 115 is listed in Section 4. Change any value and press “Run all scenarios” at the top to re-score.</p>
+  <div class="chips" id="chips"></div>
+  <div class="addrow" style="margin-bottom:16px">
+    <select id="addEnv" aria-label="Environment for new scenario"><option value="dense">Dense urban</option><option value="urban">Urban</option><option value="suburban" selected>Suburban</option><option value="rural">Rural</option></select>
+    <button id="add">Add scenario</button><button id="dup">Duplicate selected</button><button id="del">Delete selected</button><button id="reset">Reset to examples</button>
+  </div>
+  <div class="grid" id="form"></div>
+  <h3>Table 4. Equation weights (shared by every scenario)</h3>
+  <p class="muted small" style="margin:0">All scenarios use the same weights so their scores can be compared. The weights are divided by their total, so only their proportions matter.</p>
+  <div class="wts" id="wts"></div><p class="small muted" id="wsum"></p>
+</div></section><section class="band rule" id="save-sec"><div class="wrap">
+  <h2>Save and load a setup</h2>
+  <p class="muted">Inputs are kept in this browser automatically. To move a setup to another device or share it, copy it as text, then paste it here and load it.</p>
+  <div class="row"><button id="exp">Copy setup</button><button id="imp">Load pasted setup</button><span class="small muted" id="ioMsg"></span></div>
+  <textarea class="out" id="ioBox" aria-label="Setup text" placeholder="Paste a copied setup here"></textarea>
+</div></section><section class="band rule" id="references"><div class="wrap narrow">
+  <h2>References</h2>
+  <div class="refs">
+  <p>C40 Knowledge. (2021, August). <i>How to make public transport an attractive option in your city</i>. https://www.c40knowledgehub.org/s/article/How-to-make-public-transport-an-attractive-option-in-your-city</p>
+  <p>Kumar, C., &amp; Ganguly, A. (2018). Travelling together but differently: Comparing variations in public transit user mode choice attributes across New Delhi and New York. <i>Theoretical and Empirical Researches in Urban Management, 13</i>(3), 54–73. http://www.jstor.org/stable/26472536</p>
+  <p>Maryland Department of Planning. (n.d.-a). <i>2020 Census profile of general population and housing characteristics: Perry Hall CDP, Maryland</i>. https://planning.maryland.gov/MSDC/Documents/Census/Census2020/DHC/PLACE_2460975.pdf</p>
+  <p>Maryland Department of Planning. (n.d.-b). <i>2020–2024 American Community Survey 5-year estimates: Perry Hall CDP, Maryland</i>. https://planning.maryland.gov/MSDC/Documents/American_Community_Survey/2020-2024/PLACE_2460975_ACS_2020-2024.PDF</p>
+  <p>Maryland Transit Administration. (n.d.-a). <i>115: Downtown – Perry Hall</i> [Bus schedule]. https://www.mta.maryland.gov/schedule/115</p>
+  <p>Maryland Transit Administration. (n.d.-b). <i>Performance improvement: Ridership</i>. https://www.mta.maryland.gov/performance-improvement</p>
+  <p>Ogilvie, D., Panter, J., Guell, C., Jones, A., Mackett, R., &amp; Griffin, S. (2016). <i>Evaluating new transport infrastructure</i>. NIHR Journals Library. https://www.ncbi.nlm.nih.gov/books/NBK338169/</p>
+  <p>Smith, L. B., et al. (2023). <i>More than one in five adults with limited public transit access forgo health care because of transportation barriers</i>. Urban Institute. http://www.jstor.org/stable/resrep68341</p>
+  <p>U.S. Census Bureau. (n.d.). <i>QuickFacts: Perry Hall CDP, Maryland</i>. https://www.census.gov/quickfacts/fact/table/perryhallcdpmaryland</p>
+  <p>Wikipedia contributors. (2026). List of MTA Maryland bus routes. In <i>Wikipedia</i>. https://en.wikipedia.org/wiki/MTA_Maryland_bus_routes</p>
+  </div>
+</div></section>
+
+<script>
+{
+// ===== BLI simulation engine v3 (internal units: miles, mph, people per sq mi) =====
+const W_KEYS=['wU','wP','wA','wT','wN','wD'];
+const PROFILE=[0.2,0.1,0.1,0.1,0.3,1,3,6,6.5,4,3.5,3.8,4,3.8,4,5,6.5,6.5,4.5,3,2.4,1.8,1.2,0.6];
+const PEAKS=[[6,9],[15,18]];
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+// Parse "name, distance[, demand weight]" lines. Returns null if fewer than 2 valid stops.
+function parseStops(txt){
+  if(!txt||!String(txt).trim())return null;
+  const out=[];
+  for(const line of String(txt).split(/\n/)){
+    const c=line.split(/[,\t;]/).map(s=>s.trim());if(c.length<2)continue;
+    const pos=parseFloat(c[1]);if(!isFinite(pos))continue;
+    const w=c.length>2&&isFinite(parseFloat(c[2]))?Math.max(0,parseFloat(c[2])):1;
+    out.push({name:c[0]||'Stop',pos,w});
+  }
+  out.sort((a,b)=>a.pos-b.pos);
+  if(out.length<2||out[out.length-1].pos-out[0].pos<=0)return null;
+  const z=out[0].pos;out.forEach(s=>s.pos-=z);return out;
+}
+// Parse a timetable like "6:10, 6:45, 4:13 PM" into seconds after midnight. Returns null if empty.
+function parseTimes(txt){
+  if(!txt||!String(txt).trim())return null;const out=[];const re=/(\d{1,2})[:.](\d{2})\s*(am|pm|a\.m\.|p\.m\.)?/gi;let m;
+  while((m=re.exec(String(txt)))){let h=+m[1];const mm=+m[2],ap=(m[3]||'').toLowerCase()[0];if(ap==='p'&&h<12)h+=12;if(ap==='a'&&h===12)h=0;if(h<=27&&mm<60)out.push(h*3600+mm*60)}
+  return out.length?out.sort((a,b)=>a-b):null;
+}
+function routeOf(p){
+  const L=p.stopList;
+  if(L)return{n:L.length,D:L[L.length-1].pos,pos:L.map(s=>s.pos),w:L.map(s=>s.w),names:L.map(s=>s.name),custom:true};
+  const n=Math.max(2,Math.round(p.n)),D=Math.max(0.1,p.D);
+  return{n,D,pos:Array.from({length:n},(_,i)=>i*D/(n-1)),w:Array(n).fill(1),names:null,custom:false};
+}
+// Area within walking distance of at least one stop: circles minus pairwise overlaps.
+function coveredArea(pos,r){
+  let a=pos.length*Math.PI*r*r;
+  for(let i=1;i<pos.length;i++){const g=pos[i]-pos[i-1];if(g<2*r)a-=2*r*r*Math.acos(g/(2*r))-(g/2)*Math.sqrt(4*r*r-g*g)}
+  const D=pos[pos.length-1]-pos[0];return Math.min(a,D*2*r+Math.PI*r*r);
+}
+function makeSim(p,seed){
+  const rnd=mulberry32(seed);
+  const gauss=()=>{let u=0;while(!u)u=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*rnd())};
+  const R=routeOf(p),n=R.n,D=R.D,s=D/(n-1),r=Math.max(0.05,p.walkR);
+  const lp=[R.pos,R.pos.map((_,k)=>D-R.pos[n-1-k])];                 // stop positions in each travel direction
+  const wl=[R.w,R.w.map((_,k)=>R.w[n-1-k])];
+  const covPop=Math.min(p.regionPop,p.density*coveredArea(R.pos,r));
+  const potMean=covPop*p.tripRate*p.propensity/100;
+  const isPeak=t=>PEAKS.some(([a,b])=>t>=a*3600&&t<b*3600);
+  const hw=t=>Math.max(1,(p.hp&&isPeak(t)?p.hp:p.h))*60;
+  const s0=p.spanStart*3600,s1=Math.max(p.spanEnd*3600,s0);
+  const gen=[];for(let t=s0;t<=s1+1e-6;t+=hw(t))gen.push(t);
+  const disp=[0,1].map(d=>(d?p.times1:p.times0)||gen);
+  const all=disp[0].concat(disp[1]);const t0=Math.min(...all),t1=Math.max(...all);
+  const off=lp.map(L=>L.map((x,k)=>x/p.busSpeed*3600+k*p.dwellBase*0.6));
+  const firstBus=(dir,o,t)=>{const D0=disp[dir];let lo=0,hi=D0.length;const tt=t-off[dir][o];while(lo<hi){const m=(lo+hi)>>1;if(D0[m]<tt)lo=m+1;else hi=m}return lo};
+  const walkMin=2*(s/4+r*0.4)/3*60;
+  const ae=clamp(p.accEffect??0.7,0,1),accF=(1-ae)+ae*clamp(p.A,0,10)/10;
+  const cum=[];PROFILE.reduce((a,b,i)=>(cum[i]=a+b),0);const tot=cum[23];
+  const pick=(w,a,b)=>{let S=0;for(let k=a;k<=b;k++)S+=w[k];if(S<=0)return a+Math.floor(rnd()*(b-a+1));let x=rnd()*S;for(let k=a;k<=b;k++){x-=w[k];if(x<=0)return k}return b};
+  const N=Math.max(0,Math.round(potMean+Math.sqrt(potMean)*gauss()));
+  const pax=[[],[]];let outside=0,chosen=0;
+  for(let j=0;j<N;j++){
+    const x=rnd()*tot;let hr=0;while(cum[hr]<x)hr++;
+    const t=hr*3600+rnd()*3600,pd=clamp((p.peakDir??50)/100,0,1),pTo=(hr>=6&&hr<9)?pd:(hr>=15&&hr<18)?1-pd:0.5,dir=rnd()<pTo?0:1,o=pick(wl[dir],0,n-2);
+    const d=rnd()<p.destTerminal?n-1:pick(wl[dir],o+1,n-1);
+    const dist=lp[dir][d]-lp[dir][o];
+    // riders accept the bus nearest to when they want to travel, if it is within an hour (earlier or later)
+    const DD=disp[dir],i0=firstBus(dir,o,t);let i=-1,best=3600;
+    for(const j of [i0-1,i0]){if(j<0||j>=DD.length)continue;const dd=Math.abs(DD[j]+off[dir][o]-t);if(dd<=best){best=dd;i=j}}
+    if(i<0){outside++;continue}
+    const hl=Math.min(240,(i>0?DD[i]-DD[i-1]:DD.length>1?DD[1]-DD[0]:hw(DD[0]))/60);
+    const waitExp=hl<15?hl/2:5+hl/4;
+    const tRide=dist/p.busSpeed*60+(d-o-1)*p.dwellBase*0.6/60;
+    const tBus=walkMin+waitExp+tRide,tCar=dist/p.carSpeed*60+p.carOverhead;
+    if(rnd()>=p.cMax*accF*Math.pow(Math.min(1,tCar/tBus),p.beta))continue;
+    chosen++;
+    const arr=hl<15?t:Math.max(t0-600,DD[i]+off[dir][o]-(2+rnd()*6)*60);
+    pax[dir].push({o,d,arr,tCar,dist,hl,denied:false});
+  }
+  pax[0].sort((a,b)=>a.arr-b.arr);pax[1].sort((a,b)=>a.arr-b.arr);
+  const Q=[Array.from({length:n},()=>[]),Array.from({length:n},()=>[])];
+  const ptr=[0,0],di=[0,0];let clock=t0-900,maxActive=0;const buses=[];
+  const z=()=>[Array(n).fill(0),Array(n).fill(0)];
+  const st={served:0,sumWait:0,sumRide:0,sumCar:0,sumDist:0,sumSched:0,denied:0,maxLoad:0,runtimes:[],board:z(),loadSum:z(),visits:z(),hourB:Array(24).fill(0)};
+  const depart=b=>{b.k++;b.sp=p.busSpeed*clamp(1+p.trafficVar*gauss(),0.4,1.6)};
+  function arrive(b){
+    const k=b.k;let na=0;
+    b.load=b.load.filter(x=>{if(x.d===k){na++;st.served++;st.sumRide+=clock-x.board;st.sumWait+=x.board-x.arr;st.sumCar+=x.tCar;st.sumDist+=x.dist;st.sumSched+=x.hl<15?0:x.hl/4;return false}return true});
+    const q=Q[b.dir][k];let nb=0;
+    if(k<n-1){const take=q.splice(0,Math.max(0,p.capacity-b.load.length));for(const x of take){x.board=clock;b.load.push(x)}nb=take.length;for(const x of q)if(!x.denied){x.denied=true;st.denied++}
+      st.board[b.dir][k]+=nb;st.loadSum[b.dir][k]+=b.load.length;st.visits[b.dir][k]++;st.hourB[Math.floor(clock/3600)%24]+=nb}
+    st.maxLoad=Math.max(st.maxLoad,b.load.length);
+    const dw=(na+nb)>0?p.dwellBase+p.perBoard*nb+2*na:0;
+    if(k===n-1){b.done=true;st.runtimes.push((clock-b.start)/60)}
+    else if(dw===0)depart(b);else b.dwell=dw;
+  }
+  function step(dt){
+    for(const dir of [0,1]){const P=pax[dir];while(ptr[dir]<P.length&&P[ptr[dir]].arr<=clock){const x=P[ptr[dir]++];Q[dir][x.o].push(x)}}
+    for(const dir of [0,1])while(di[dir]<disp[dir].length&&disp[dir][di[dir]]<=clock){const b={dir,k:0,pos:0,dwell:0,load:[],sp:p.busSpeed,start:clock,done:false};buses.push(b);arrive(b);di[dir]++}
+    maxActive=Math.max(maxActive,buses.filter(b=>!b.done).length);
+    for(const b of buses){
+      if(b.done)continue;
+      if(b.dwell>0){b.dwell-=dt;if(b.dwell<=0){b.dwell=0;depart(b)}continue}
+      b.pos+=b.sp/3600*dt;
+      if(b.pos>=lp[b.dir][b.k]){b.pos=lp[b.dir][b.k];arrive(b)}
+    }
+    for(let i=buses.length-1;i>=0;i--)if(buses[i].done)buses.splice(i,1);
+    clock+=dt;
+  }
+  const done=()=>di[0]>=disp[0].length&&di[1]>=disp[1].length&&buses.length===0;
+  function metrics(){
+    const waiting=Q[0].concat(Q[1]).reduce((a,q)=>a+q.length,0)+(pax[0].length-ptr[0])+(pax[1].length-ptr[1]);
+    const sv=st.served||1,rt=st.runtimes.length?st.runtimes.reduce((a,b)=>a+b,0)/st.runtimes.length:0;
+    const wait=st.sumWait/sv/60,ride=st.sumRide/sv/60,sched=st.sumSched/sv,tBus=walkMin+wait+sched+ride,tCar=st.sumCar/sv;
+    const days=clamp(Math.round(p.days),1,7),we=clamp((p.weekendPct??60)/100,0,2),dayEq=Math.min(days,5)+Math.max(0,days-5)*we,avgDaily=st.served*dayEq/7;
+    // average load leaving each stop, by physical stop (index 0 = start terminal)
+    const load=[R.pos.map((_,k)=>st.visits[0][k]?st.loadSum[0][k]/st.visits[0][k]:0),R.pos.map((_,k)=>{const j=n-1-k;return st.visits[1][j]?st.loadSum[1][j]/st.visits[1][j]:0})];
+    const boardPhys=R.pos.map((_,k)=>st.board[0][k]+st.board[1][n-1-k]);
+    const m={stops:n,distance:D,spacing:s,coveredPop:covPop,potential:N,outsideSpan:outside,chose:chosen,served:st.served,avgDaily,annual:st.served*dayEq*52,stranded:waiting,denied:st.denied,
+      usagePct:avgDaily/p.regionPop*100,potentialPct:N/p.regionPop*100,captured:N?avgDaily/N*100:0,
+      walk:walkMin,wait,sched,ride,tBus,tCar,avgTripMi:st.sumDist/sv,runtime:rt,
+      tripsPerDay:disp[0].length+disp[1].length,vehicles:maxActive,maxLoad:st.maxLoad,perMile:avgDaily/D,
+      load0:load[0],load1:load[1],boardings:boardPhys,hourB:st.hourB};
+    m.S={U:Math.min(1,(m.captured/100)/p.rRef),P:Math.min(1,m.potentialPct/p.pRef),A:clamp(p.A,0,10)/10,
+      T:st.served?Math.min(1,tCar/tBus):0,N:Math.min(s,p.sTarget)/Math.max(s,p.sTarget),D:Math.min(1,m.perMile/p.kRef)};
+    m.bli=bliFrom(m.S,p);return m;
+  }
+  return{step,done,metrics,get clock(){return clock},buses,Q,lp,route:R,n,D,dispatch:disp,t0,t1,get served(){return st.served}};
+}
+function bliFrom(S,p){const w=W_KEYS.map(k=>Math.max(0,+p[k]||0)),sw=w.reduce((a,b)=>a+b,0)||1;return 100*(w[0]*S.U+w[1]*S.P+w[2]*S.A+w[3]*S.T+w[4]*S.N+w[5]*S.D)/sw}
+function runOnce(p,seed){const sim=makeSim(p,seed);let g=0;while(!sim.done()&&g++<60000)sim.step(5);return sim.metrics()}
+function runReps(p,seed,R){
+  const runs=[];for(let i=0;i<R;i++)runs.push(runOnce(p,seed+i));
+  const avg={};
+  for(const k in runs[0]){if(k==='S')continue;const v=runs[0][k];avg[k]=Array.isArray(v)?v.map((_,j)=>runs.reduce((a,m)=>a+m[k][j],0)/R):runs.reduce((a,m)=>a+m[k],0)/R}
+  avg.S={};for(const k in runs[0].S)avg.S[k]=runs.reduce((a,m)=>a+m.S[k],0)/R;
+  avg.bliSD=Math.sqrt(runs.reduce((a,m)=>a+(m.bli-avg.bli)**2,0)/Math.max(1,R-1));
+  avg.reps=R;return avg;
+}
+// ===== end engine =====
+
+const $=s=>document.querySelector(s);
+const subz=t=>t.replace(/\b([A-Za-z])_([A-Za-z]+)/g,'$1<sub>$2</sub>');const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(v,d=1)=>v==null||!isFinite(v)?'—':Number(v).toLocaleString(undefined,{maximumFractionDigits:d,minimumFractionDigits:d});
+const KM=1.609344,SQ=2.589988;
+const UN={mi:{len:'mi',spd:'mph',den:'people per sq mi',perlen:'riders per mile'},km:{len:'km',spd:'km/h',den:'people per km²',perlen:'riders per km'}};
+const TO_MI={len:v=>v/KM,spd:v=>v/KM,den:v=>v*SQ,perlen:v=>v*KM},FROM_MI={len:v=>v*KM,spd:v=>v*KM,den:v=>v/SQ,perlen:v=>v/KM};
+const ENVS={dense:'Dense urban',urban:'Urban',suburban:'Suburban',rural:'Rural'};
+const ENV={ // internal units (miles)
+ dense:{walkR:.25,sTarget:.2,rRef:.35,pRef:70,kRef:400,carSpeed:12,carOverhead:10,busSpeed:8,density:40000,propensity:30,capacity:85},
+ urban:{walkR:.25,sTarget:.25,rRef:.3,pRef:45,kRef:200,carSpeed:20,carOverhead:6,busSpeed:12,density:12000,propensity:20,capacity:70},
+ suburban:{walkR:.25,sTarget:.33,rRef:.25,pRef:25,kRef:80,carSpeed:28,carOverhead:4,busSpeed:18,density:3500,propensity:10,capacity:60},
+ rural:{walkR:.5,sTarget:1,rRef:.15,pRef:12,kRef:15,carSpeed:40,carOverhead:2,busSpeed:30,density:250,propensity:5,capacity:30}};
+const ROUTE={dense:{n:30,D:7,h:8,hp:5,spanStart:5,spanEnd:24,days:7,regionPop:250000,destTerminal:.2},urban:{n:28,D:8,h:15,hp:10,spanStart:5,spanEnd:23,days:7,regionPop:120000,destTerminal:.3},
+ suburban:{n:24,D:12,h:30,hp:20,spanStart:6,spanEnd:21,days:6,regionPop:40000,destTerminal:.5},rural:{n:12,D:25,h:120,hp:'',spanStart:7,spanEnd:18,days:5,regionPop:15000,destTerminal:.6}};
+const COMMON={units:'mi',origin:'Start',dest:'End',stopsText:'',times0:'',times1:'',dwellBase:15,perBoard:3,trafficVar:.15,layover:10,tripRate:3,A:5,cMax:.5,accEffect:.7,weekendPct:60,peakDir:50,beta:1.5,obsRiders:'',obsRuntime:''};
+const G=[ // [title, open, fields: key,label,unit(kind or text),type/step,help]
+ ['Basics',1,[['name','Scenario name','','text'],['env','Environment','','env'],['units','Units','','units'],['origin','Start terminal','','text'],['dest','End terminal','','text']]],
+ ['Route',1,[['stopsText','Stop list (optional)','','area','One stop per line: name, distance from start, demand weight (optional). Example: Perry Hall, 0, 2. Leave empty to use evenly spaced stops.'],['n','Number of stops (N)','stops',1,'Ignored when a stop list is entered.'],['D','Total route distance (D)','len',.1,'Ignored when a stop list is entered.'],['walkR','Walking distance to a stop','len',.05]]],
+ ['Service',1,[['times0','Timetable from start terminal (optional)','','text','Departure times, e.g. 6:10, 6:45, 7:13. Overrides the headway and service hours for this direction.'],['times1','Timetable from end terminal (optional)','','text','e.g. 4:13 PM, 4:35 PM. Leave both empty to use the headway.'],['h','Headway (minutes between buses)','min',1],['hp','Peak headway, 6–9 am and 3–6 pm (optional)','min',1],['spanStart','First bus (24-hour clock)','hour',.25],['spanEnd','Last bus (24-hour clock)','hour',.25],['days','Service days per week','days',1],['weekendPct','Weekend demand compared with a weekday','%',5,'Saturday and Sunday riders as a % of a weekday. Only used when service runs 6 or 7 days.'],['busSpeed','Bus speed between stops','spd',1],['dwellBase','Stop time when serving riders','seconds',1],['perBoard','Boarding time per rider','seconds',.5],['capacity','Bus capacity','riders',1],['trafficVar','Traffic variability','0–0.5',.01],['layover','Layover at each terminal','min',1]]],
+ ['Area and demand',0,[['regionPop','Region population','people',100,'The area the line is meant to serve.'],['density','Population density along the route','den',50],['tripRate','Trips per resident per day','trips',.1],['propensity','Share of trips this line could serve','%',.5],['A','Accessibility scale (A)','0–10',.5,'Your own scale, defined in your methodology.']]],
+ ['Rider behavior',0,[['carSpeed','Average driving speed','spd',1],['carOverhead','Parking and walking to the car','min',1],['cMax','Highest share who would take the bus','0–1',.05],['accEffect','How much accessibility changes ridership','0–1',.05,'0 = no effect, 1 = a line rated 0 gets no riders. 0.7 by default.'],['beta','Sensitivity to trip time (β)','',.1],['destTerminal','Trips going to the end terminal','0–1',.05],['peakDir','Rush-hour trips in the main direction','%',5,'Share of 6–9 am trips heading toward the end terminal (and of 3–6 pm trips heading back). 50 = no main direction.']]],
+ ['Reference targets',0,[['rRef','Target capture rate, r_ref','0–1',.01],['pRef','Target potential usage, p_ref','% of population',1],['sTarget','Target stop spacing, d_target','len',.05],['kRef','Target riders per distance, k_ref','perlen',5]]],
+ ['Validation (observed data)',0,[['obsRiders','Observed weekday riders','riders',1,'Leave blank if you do not have it.'],['obsRuntime','Observed end-to-end time','min',1,'From the published timetable.']]]];
+const FL=G.flatMap(g=>g[2]);const KIND=Object.fromEntries(FL.filter(f=>UN.mi[f[2]]).map(f=>[f[0],f[2]]));
+const WL=[['wU','Usage','U'],['wP','Potential usage','P'],['wA','Accessibility','A'],['wT','Trip time','T'],['wN','Number of stops','S'],['wD','Total distance','L']];
+const r3=v=>Math.round(v*1000)/1000;
+function fresh(env,extra){return{...COMMON,...ENV[env],...ROUTE[env],env,name:ENVS[env]+' example',...extra}}
+const STOPS_NOW="Perry Hall Blvd & Haylock Ct, 0\nChapel Rd & Chapeltown Cir, 0.5\nBelair Rd & Ebenezer Rd, 1.1\nBelair Rd & Link Ave, 1.6\nBelair Rd & Old Forge Ln, 2.1\nBelair Rd & Dunfield, 2.6\nBelair Rd & Ridge Rd, 3.3\nBelair Rd & Rossville Blvd, 4.0\nBelair Rd & Thorncliff Rd, 4.5\nBelair Rd & Fullerton Ave, 5.0\nBelair Rd & Elm Ave, 5.6\nBelair Rd & Overlea Ave, 6.4\nBelair Rd & Fleetwood Ave, 6.9\nBelair Rd & Parkmont Ave, 7.4\nBelair Rd & Century Rd, 7.9\nBelair Rd & Frankford Ave, 8.6\nBelair Rd & Erdman Ave, 9.3\nGay St & Montford Ave, 10.6\nMonument St & Broadway, 11.2\nEnsor St & Forrest St, 11.7\nGay St & Exeter St, 12.0\nGay St & Lexington St, 12.2\nLexington St & Holliday St, 12.35\nLexington St & Calvert St, 12.45\nSaratoga St & St Paul Pl, 12.6\nSaratoga St & Charles St, 12.7\nSaratoga St & Liberty St, 12.8\nSaratoga St & Park Ave, 12.9\nSaratoga St & Howard St, 13.0\nSaratoga St & Eutaw St, 13.1\nSaratoga St & Paca St, 13.2",STOPS_PROP="Perry Hall Blvd & Haylock Ct, 0\nChapel Rd & Chapeltown Cir, 0.5\nNew stop Belair Rd (mi 0.8), 0.8\nBelair Rd & Ebenezer Rd, 1.1\nBelair Rd & Link Ave, 1.6\nBelair Rd & Old Forge Ln, 2.1\nBelair Rd & Dunfield, 2.6\nNew stop Belair Rd (mi 3.0), 2.95\nBelair Rd & Ridge Rd, 3.3\nNew stop Belair Rd (mi 3.6), 3.65\nBelair Rd & Rossville Blvd, 4\nBelair Rd & Thorncliff Rd, 4.5\nBelair Rd & Fullerton Ave, 5\nNew stop Belair Rd (mi 5.3), 5.3\nBelair Rd & Elm Ave, 5.6\nNew stop Belair Rd (mi 6.0), 6\nBelair Rd & Overlea Ave, 6.4\nBelair Rd & Fleetwood Ave, 6.9\nBelair Rd & Parkmont Ave, 7.4\nBelair Rd & Century Rd, 7.9\nNew stop Belair Rd (mi 8.2), 8.25\nBelair Rd & Frankford Ave, 8.6\nNew stop Belair Rd (mi 8.9), 8.95\nBelair Rd & Erdman Ave, 9.3\nGay St & Montford Ave, 10.6\nMonument St & Broadway, 11.2\nGay St & Exeter St, 12\nLexington St & Holliday St, 12.35\nSaratoga St & St Paul Pl, 12.6\nSaratoga St & Liberty St, 12.8\nSaratoga St & Howard St, 13\nSaratoga St & Paca St, 13.2";
+const R115={origin:'Perry Hall',dest:'Downtown',n:31,D:13.2,regionPop:29409,density:4239,busSpeed:19,capacity:57,cMax:.75,peakDir:75,destTerminal:.5,obsRiders:214,obsRuntime:50};
+function examples(){return[fresh('suburban',{...R115,name:'Route 115 now',stopsText:STOPS_NOW,times0:'6:10, 6:45, 7:13, 7:42',times1:'4:13 PM, 4:35 PM, 4:55 PM, 5:15 PM',h:30,hp:'',spanStart:6,spanEnd:19,days:5,A:4,c:0}),
+  fresh('suburban',{...R115,name:'Route 115 proposed',stopsText:STOPS_PROP,h:30,hp:20,spanStart:6,spanEnd:21,days:7,A:7,busSpeed:22,obsRiders:'',obsRuntime:'',c:1})]}
+let S;try{S=JSON.parse(localStorage.getItem('bli-sim-v4'))}catch(e){}
+if(!S||!Array.isArray(S.sc)||!S.sc.length)S={sc:examples(),w:{wU:20,wP:15,wA:20,wT:20,wN:10,wD:15}};
+let sel=0,results=[],anim=null,sweep=null;
+const save=()=>{try{localStorage.setItem('bli-sim-v4',JSON.stringify(S))}catch(e){}};
+const col=s=>`var(--c${s.c??0})`;
+function convStops(txt,f){return String(txt||'').split('\n').map(l=>{const c=l.split(',');if(c.length>1&&isFinite(parseFloat(c[1])))c[1]=' '+r3(f(parseFloat(c[1])));return c.join(',')}).join('\n')}
+function num(s){const q={};for(const f of FL){const k=f[0];if(['text','env','units','area'].includes(f[3]))continue;
+  if(k==='hp'||k.startsWith('obs')){q[k]=s[k]===''||s[k]==null?null:+s[k];continue}
+  let v=+(s[k]??COMMON[k])||0;if(s.units==='km'&&KIND[k])v=TO_MI[KIND[k]](v);q[k]=v}
+  q.times0=parseTimes(s.times0);q.times1=parseTimes(s.times1);q.stopList=parseStops(s.units==='km'?convStops(s.stopsText,v=>v/KM):s.stopsText);Object.assign(q,S.w);return q}
+function setUnits(s,to){if(s.units===to)return;for(const k in KIND)if(s[k]!==''&&s[k]!=null){const mi=s.units==='km'?TO_MI[KIND[k]](+s[k]):+s[k];s[k]=r3(to==='km'?FROM_MI[KIND[k]](mi):mi)}
+  s.stopsText=convStops(s.stopsText,to==='km'?v=>v*KM:v=>v/KM);s.units=to}
+function applyEnv(s){const e=ENV[s.env];for(const k in e)s[k]=KIND[k]&&s.units==='km'?r3(FROM_MI[KIND[k]](e[k])):e[k]}
+const disp=(s,kind,v)=>v==null?v:(s.units==='km'&&kind?FROM_MI[kind](v):v);
+
+/* ---------- scenario UI ---------- */
+function renderChips(){$('#chips').innerHTML=S.sc.map((s,i)=>`<button data-i="${i}" aria-pressed="${i===sel}" style="--c:${col(s)}"><span></span>${esc(s.name||'Scenario '+(i+1))}</button>`).join('');
+  $('#add').disabled=S.sc.length>=6;$('#del').disabled=S.sc.length<=1;$('#dup').disabled=S.sc.length>=6}
+$('#chips').onclick=e=>{const b=e.target.closest('button');if(b)select(+b.dataset.i)};
+function select(i){sel=i;renderChips();renderForm();renderBoard();renderLocal()}
+function freeColor(){for(let c=0;c<6;c++)if(!S.sc.some(s=>s.c===c))return c;return 0}
+$('#add').onclick=()=>{S.sc.push(fresh($('#addEnv').value,{c:freeColor()}));save();results.push(null);select(S.sc.length-1)};
+$('#dup').onclick=()=>{S.sc.push({...structuredClone(S.sc[sel]),name:S.sc[sel].name+' copy',c:freeColor()});results.push(null);save();select(S.sc.length-1)};
+$('#del').onclick=()=>{S.sc.splice(sel,1);results.splice(sel,1);sweep=null;save();select(Math.max(0,sel-1));renderAll()};
+$('#reset').onclick=()=>{S={sc:examples(),w:S.w};results=[];sweep=null;save();select(0);renderAll()};
+function renderForm(){const s=S.sc[sel],u=UN[s.units||'mi'];
+  $('#form').innerHTML=G.map(([t,open,fs])=>`<details ${open?'open':''}><summary>${esc(t)}</summary><div>${fs.map(([k,l,un,ty,h])=>{
+    const unit=u[un]||un,id='f_'+k;let inp;
+    if(ty==='text')inp=`<input id="${id}" data-k="${k}" type="text" value="${esc(s[k])}">`;
+    else if(ty==='env')inp=`<select id="${id}" data-k="${k}">${Object.entries(ENVS).map(([v,l])=>`<option value="${v}" ${s.env===v?'selected':''}>${l}</option>`).join('')}</select>`;
+    else if(ty==='units')inp=`<select id="${id}" data-k="${k}"><option value="mi" ${s.units!=='km'?'selected':''}>Miles</option><option value="km" ${s.units==='km'?'selected':''}>Kilometres</option></select>`;
+    else if(ty==='area')inp=`<textarea id="${id}" data-k="${k}" spellcheck="false" placeholder="Perry Hall, 0, 2&#10;Belair Rd, 0.6&#10;Downtown, 13, 4">${esc(s[k])}</textarea>`;
+    else inp=`<input id="${id}" data-k="${k}" type="number" step="${ty}" inputmode="decimal" value="${esc(s[k])}">`;
+    return `<div class="f ${ty==='area'?'wide':''}"><label for="${id}">${subz(esc(l))}${unit?`<span class="u">${esc(unit)}</span>`:''}</label>${inp}${h?`<div class="h">${esc(h)}</div>`:''}</div>`}).join('')}
+    ${t==='Reference targets'?'<div class="f wide"><button id="envBtn" type="button">Load targets for this environment</button><div class="h">Replaces the four targets, walking distance, speeds, density, trip share and bus capacity with the environment values.</div></div>':''}
+    ${t==='Route'?`<div class="h small muted" id="stopNote"></div>`:''}</div></details>`).join('');
+  stopNote()}
+function stopNote(){const s=S.sc[sel],L=parseStops(s.stopsText),u=UN[s.units||'mi'].len;$('#stopNote').textContent=s.stopsText.trim()?(L?`Using your list: ${L.length} stops over ${fmt(L[L.length-1].pos,2)} ${u}.`:'Stop list not read: enter at least two lines like “Name, 0”.'):`Using ${Math.round(+s.n)} evenly spaced stops over ${fmt(+s.D,1)} ${u}.`}
+$('#form').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const s=S.sc[sel];
+  if(k==='units'){setUnits(s,e.target.value);save();renderForm();renderAll();return}
+  s[k]=e.target.value;if(k==='env'){/* keep targets until the button is pressed */}
+  save();if(k==='name'){renderChips();renderBoard()}if(['stopsText','n','D'].includes(k))stopNote();if(['n','D','origin','dest','stopsText','times0','times1','h','hp','spanStart','spanEnd','name'].includes(k)&&!anim)drawMap(null)});
+$('#form').addEventListener('click',e=>{if(e.target.id==='envBtn'){applyEnv(S.sc[sel]);save();renderForm();$('#status').textContent=`Loaded ${ENVS[S.sc[sel].env].toLowerCase()} targets for ${S.sc[sel].name}.`}});
+function renderW(){$('#wts').innerHTML=WL.map(([k,l,L])=>`<label>w<sub>${L}</sub> ${l}<input type="number" step="1" min="0" data-w="${k}" value="${esc(S.w[k])}"></label>`).join('');wsum()}
+function wsum(){const t=WL.reduce((a,[k])=>a+(+S.w[k]||0),0);$('#eqBig').innerHTML='Current weights: BLI = 100 × ('+WL.map(([k,,L])=>`${t?((+S.w[k]||0)/t).toFixed(2):'0.00'} S<sub>${L}</sub>`).join(' + ')+')';$('#wsum').textContent=`Total ${fmt(t,0)}. `+WL.map(([k,l])=>`${l} ${t?fmt((+S.w[k]||0)/t*100,0):0}%`).join(' · ')}
+$('#wts').addEventListener('input',e=>{const k=e.target.dataset.w;if(!k)return;S.w[k]=e.target.value;save();wsum();
+  results.forEach((m,i)=>{if(m)m.bli=bliFrom(m.S,{...S.w})});renderAll()});
+
+/* ---------- run ---------- */
+const bandOf=b=>b>=80?'Strong':b>=60?'Adequate':b>=40?'Needs improvement':'Weak';
+$('#run').onclick=()=>{const R=+$('#reps').value,seed=+$('#seed').value;$('#run').disabled=true;results=S.sc.map(()=>null);let i=0;const t=performance.now();
+  const nxt=()=>{if(i>=S.sc.length){$('#run').disabled=false;$('#status').textContent=`Done: ${R} run${R>1?'s':''} per scenario, seed ${seed}, ${((performance.now()-t)/1000).toFixed(1)} s.`;renderAll();return}
+    $('#status').textContent=`Simulating ${S.sc[i].name} (${i+1} of ${S.sc.length})…`;
+    setTimeout(()=>{results[i]=runReps(num(S.sc[i]),seed,R);i++;renderBoard();nxt()},20)};nxt()};
+function renderBoard(){$('#board').innerHTML=S.sc.map((s,i)=>{const m=results[i];return `<button class="sb" data-i="${i}" aria-pressed="${i===sel}" style="--c:${col(s)}"><span class="chip"></span><span class="nm">${esc(s.name)}</span><span class="v">${m?fmt(m.bli,1):'—'}</span><span class="env">${esc(ENVS[s.env]||'')}${m?` · ${bandOf(m.bli)} · ±${fmt(m.bliSD,1)}`:''}</span><span class="track">${m?`<i style="width:${Math.max(0,Math.min(100,m.bli))}%"></i>`:''}<s style="left:40%"></s><s style="left:60%"></s><s style="left:80%"></s></span></button>`}).join('')}
+$('#board').onclick=e=>{const b=e.target.closest('.sb');if(b)select(+b.dataset.i)};
+const SUB=[['U','Usage','U'],['P','Potential usage','P'],['A','Accessibility','A'],['T','Trip time','T'],['N','Number of stops','S'],['D','Total distance','L']];
+const ROWS=[['BLI'],['BLI (mean)','bli',1],['Standard deviation','bliSD',2],['Band','band'],
+ ['Sub-scores'],...SUB.map(([k,l,L])=>['S_'+L+' '+l.toLowerCase(),'S.'+k,2]),
+ ['Usage'],['Region population','pop',0],['Usage (% of region population per day)','usagePct',2],['Potential trips per day as % of population','potentialPct',1],['Potential trips per day','potential',0],['Weekday riders','served',0],['Average riders per day across the week','avgDaily',0],['Riders per year','annual',0],['Share of potential captured (%)','captured',1],['Potential trips outside service hours','outsideSpan',0],['Riders left behind by full buses','denied',0],
+ ['Trip time (average per rider, min)'],['Walking','walk',1],['Waiting at stop','wait',1],['Schedule delay','sched',1],['Riding','ride',1],['Total bus trip time','tBus',1],['Same trip by car','tCar',1],['End-to-end bus run time','runtime',1],
+ ['Route'],['Environment','env'],['Number of stops','stops',0],['Total distance','distance',1,'len'],['Average stop spacing','spacing',2,'len'],['Average trip length','avgTripMi',1,'len'],['People within walking distance of a stop','coveredPop',0],['Productivity (riders per day per distance)','perMile',1,'perlen'],['Bus trips per day (both directions)','tripsPerDay',0],['Buses on the road at the busiest time','vehicles',0],['Highest load on a bus','maxLoad',0],
+ ['Validation'],['Observed weekday riders','obsR',0],['Error in riders (%)','errR',1],['Observed end-to-end time (min)','obsT',1],['Error in end-to-end time (%)','errT',1]];
+function cell(i,r){const m=results[i],s=S.sc[i],k=r[1];if(k==='env')return ENVS[s.env];if(k==='pop')return fmt(+s.regionPop,0);if(!m)return '—';if(k==='band')return bandOf(m.bli);
+  const o=num(s);let v=k==='obsR'?o.obsRiders:k==='obsT'?o.obsRuntime:k==='errR'?(o.obsRiders?Math.abs(m.served-o.obsRiders)/o.obsRiders*100:null):k==='errT'?(o.obsRuntime?Math.abs(m.runtime-o.obsRuntime)/o.obsRuntime*100:null):k.startsWith('S.')?m.S[k[2]]:m[k];
+  if(r[3])v=disp(s,r[3],v);return fmt(v,r[2])+(r[3]&&v!=null?' '+UN[s.units||'mi'][r[3]].replace(/^riders per /,'/ '):'')}
+function renderTable(){$('#tbl thead').innerHTML=`<tr><th>Measure</th>${S.sc.map(s=>`<th>${esc(s.name)}</th>`).join('')}</tr>`;
+  $('#tbl tbody').innerHTML=ROWS.map(r=>r.length===1?`<tr class="grp"><td colspan="${S.sc.length+1}">${esc(r[0])}</td></tr>`:`<tr><td>${subz(esc(r[0]))}</td>${S.sc.map((_,i)=>`<td>${esc(cell(i,r))}</td>`).join('')}</tr>`).join('')}
+function renderDots(){const k=S.sc.map(s=>`<span style="--c:${col(s)}">${esc(s.name)}</span>`).join('');$('#key1').innerHTML=k;$('#key2').innerHTML=k;
+  const c=S.sc.length;$('#dots').innerHTML=SUB.map(([k,l,L])=>`<div class="dr"><div>S<sub>${L}</sub> ${l}</div><div class="tk">${S.sc.map((s,i)=>{const m=results[i];if(!m)return '';const v=Math.max(0,Math.min(1,m.S[k]));
+    return `<b style="--c:${col(s)};left:${v*100}%;top:${50+(i-(c-1)/2)*Math.min(8,22/c)}%" title="${esc(s.name)}: ${fmt(v,2)}"></b>`}).join('')}</div></div>`).join('');
+  const r=results.find(Boolean);if(r)$('#resNote').textContent=`Averages over ${r.reps} simulated day${r.reps>1?'s':''} per scenario. Hover a dot to see its value; every value is also in the table below.`}
+function renderAll(){sizeMap();if(!anim)drawMap(null);renderChips();renderBoard();renderDots();renderTable();renderLocal();drawSweep()}
+
+/* ---------- load profile + hourly boardings for the selected line ---------- */
+const lpSvg=$('#lp'),lpTip=$('#lpTip');
+function renderLocal(){const s=S.sc[sel],m=results[sel];$('#lpTitle').textContent=`Riders on board along ${s.name}`;$('#hrTitle').textContent=`Boardings by hour, ${s.name}`;
+  const hb=m?m.hourB:Array(24).fill(0),mx=Math.max(1,...hb);$('#hr').innerHTML=hb.map((v,h)=>`<i style="--c:${col(s)};height:${v/mx*100}%" title="${h}:00–${h+1}:00 · ${fmt(v,0)} boardings"></i>`).join('');drawLP()}
+function drawLP(){const W=lpSvg.clientWidth,H=lpSvg.clientHeight;if(!W)return;const s=S.sc[sel],m=results[sel],sm=W<520,L=sm?34:44,R=sm?14:110,T=14,B=38;
+  if(!m){lpSvg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="15" fill="var(--mute)">Run the scenarios to see this</text>`;return}
+  const rt=routeOf(num(s)),pos=rt.pos.map(v=>disp(s,'len',v)),Dd=pos[pos.length-1],mx=Math.max(5,...m.load0,...m.load1)*1.1,x=v=>L+v/Dd*(W-L-R),y=v=>T+(1-v/mx)*(H-T-B);
+  const tick=n=>{const st=Math.pow(10,Math.floor(Math.log10(n/4)));return [1,2,5,10].map(f=>f*st).find(t=>n/t<=5)};
+  let g='';const ty=tick(mx);for(let v=0;v<=mx;v+=ty)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="13" fill="var(--mute)">${fmt(v,0)}</text>`;
+  const tx=tick(Dd);for(let v=0;v<=Dd+1e-9;v+=tx)g+=`<text x="${x(v)}" y="${H-B+20}" text-anchor="middle" font-size="13" fill="var(--mute)">${fmt(v,tx<1?1:0)}</text>`;
+  g+=`<text x="${(L+W-R)/2}" y="${H-3}" text-anchor="middle" font-size="13" fill="var(--mute)">Distance from ${esc(s.origin||'start')} (${UN[s.units||'mi'].len})</text>`;
+  const path=a=>a.map((v,k)=>(k?'L':'M')+x(pos[k])+' '+y(v)).join('');
+  g+=`<path d="${path(m.load0)}" fill="none" stroke="${col(s)}" stroke-width="2"/><path d="${path(m.load1)}" fill="none" stroke="${col(s)}" stroke-width="2" stroke-dasharray="6 5"/>`;
+  if(!sm){const e0=m.load0[m.load0.length-2]||0,e1=m.load1[1]||0;g+=`<text x="${W-R+6}" y="${y(e0)+4}" font-size="13" fill="var(--ink)">To ${esc((s.dest||'end').slice(0,10))}</text><text x="${x(pos[0])+6}" y="${y(e1)-14}" font-size="13" fill="var(--ink)">To ${esc((s.origin||'start').slice(0,12))}</text>`}
+  g+=`<line id="lpx" y1="${T}" y2="${H-B}" stroke="var(--mute)" visibility="hidden"/><rect x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent" id="lph"/>`;lpSvg.innerHTML=g;
+  const h=lpSvg.querySelector('#lph'),xl=lpSvg.querySelector('#lpx');
+  h.onpointermove=e=>{const px=e.clientX-lpSvg.getBoundingClientRect().left;let j=0,bd=1e9;pos.forEach((p,k)=>{const d=Math.abs(x(p)-px);if(d<bd){bd=d;j=k}});
+    xl.setAttribute('x1',x(pos[j]));xl.setAttribute('x2',x(pos[j]));xl.setAttribute('visibility','visible');lpTip.style.display='block';
+    lpTip.textContent=`${rt.names?rt.names[j]:'Stop '+(j+1)} · to ${s.dest||'end'} ${fmt(m.load0[j],1)} · to ${s.origin||'start'} ${fmt(m.load1[j],1)} · ${fmt(m.boardings[j],0)} boardings`;
+    const tw=lpTip.offsetWidth;lpTip.style.left=Math.min(Math.max(0,x(pos[j])-tw/2),W-tw)+'px';lpTip.style.top='0px'};
+  h.onpointerleave=()=>{lpTip.style.display='none';xl.setAttribute('visibility','hidden')}}
+const ro1=new ResizeObserver(drawLP);ro1.observe(lpSvg);
+
+/* ---------- strip map: one coloured line per scenario ---------- */
+const cv=$('#cv'),ctx=cv.getContext('2d');let CW=0,CH=0;
+const probe=document.createElement('span');probe.style.display='none';document.body.append(probe);
+const rgb=v=>{probe.style.color=v;return getComputedStyle(probe).color};
+function fit(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;CW=r.width;CH=r.height;cv.width=CW*d;cv.height=CH*d;ctx.setTransform(d,0,0,d,0,0);drawMap(anim&&anim.sims)}
+const ro=new ResizeObserver(fit);ro.observe(cv);
+function sizeMap(){$('#cv').parentNode.style.minHeight=(110+Math.max(2,S.sc.length)*78)+'px'}
+function drawMap(sims){if(!CW)return;ctx.clearRect(0,0,CW,CH);const k=S.sc.length,mx=Math.max(18,Math.min(40,CW*.05)),X=f=>mx+f*(CW-2*mx),yt=CH-30,top=4,laneH=(yt-30-top)/k;
+  S.sc.forEach((s,i)=>{const c=rgb(col(s)),sim=sims&&sims[i],rt=sim?sim.route:routeOf(num(s)),n=rt.n,D=rt.D,yc=top+laneH*(i+.5)+8;
+    ctx.font='700 14px Overpass,sans-serif';ctx.textBaseline='bottom';ctx.textAlign='left';ctx.fillStyle=c;ctx.fillRect(X(0)-6,yc-laneH*.5+4,10,10);
+    ctx.fillStyle='#f4f6f8';let nm=s.name;const room=CW<560?CW*.45:CW*.5;while(nm.length>3&&ctx.measureText(nm).width>room)nm=nm.slice(0,-2);if(nm!==s.name)nm+='…';ctx.fillText(nm,X(0)+10,yc-laneH*.5+16);
+    if(sim){const ob=sim.buses.reduce((a,b)=>a+b.load.length,0),w=sim.Q[0].concat(sim.Q[1]).reduce((a,q)=>a+q.length,0);ctx.font='13px Overpass,sans-serif';ctx.fillStyle='#a9b2bd';ctx.textAlign='right';ctx.fillText(CW<560?`${ob} on board · ${sim.served} done`:`on board ${ob} · waiting ${w} · trips done ${sim.served}`,X(1)+6,yc-laneH*.5+16)}
+    else if(CW>560){ctx.font='13px Overpass,sans-serif';ctx.fillStyle='#a9b2bd';ctx.textAlign='right';ctx.fillText(`${s.origin||'Start'} → ${s.dest||'End'}`,X(1)+6,yc-laneH*.5+16)}
+    ctx.strokeStyle=c;ctx.lineWidth=6;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(X(0),yc);ctx.lineTo(X(1),yc);ctx.stroke();
+    rt.pos.forEach((p,j)=>{const term=j===0||j===n-1;ctx.fillStyle='#fff';ctx.strokeStyle='#12161c';ctx.lineWidth=term?2.5:1.5;ctx.beginPath();ctx.arc(X(p/D),yc,term?5.5:(n>45?1.8:2.6),0,7);ctx.fill();ctx.stroke()});
+    if(sim)for(const b of sim.buses){const f=b.pos/D,x=X(b.dir?1-f:f),y=b.dir?yc+13:yc-13,w=22,h=12,cap=+s.capacity||60,dx=b.dir?-1:1;
+      ctx.fillStyle='#0d1015';ctx.strokeStyle=c;ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,3);ctx.fill();ctx.stroke();
+      ctx.fillStyle=c;const fw=(w-5)*Math.min(1,b.load.length/cap);ctx.fillRect(dx>0?x-w/2+2.5:x+w/2-2.5-fw,y-h/2+2.5,fw,h-5);
+      ctx.beginPath();ctx.moveTo(x+dx*(w/2+4),y);ctx.lineTo(x+dx*(w/2+1),y-3.5);ctx.lineTo(x+dx*(w/2+1),y+3.5);ctx.fill()}
+    // departures on the day timeline
+    const o=num(s),gen=[];if(!o.times0||!o.times1){const hw=t=>Math.max(1,(o.hp&&PEAKS.some(([a,b2])=>t>=a*3600&&t<b2*3600)?o.hp:o.h))*60;for(let t=o.spanStart*3600;t<=o.spanEnd*3600+1e-6;t+=hw(t))gen.push(t)}
+    ctx.fillStyle=c;for(const t of (o.times0||gen).concat(o.times1||gen))ctx.fillRect(X(t/86400)-0.75,yt-8-i*5,1.5,4)});
+  ctx.fillStyle='#2c333d';ctx.fillRect(X(0),yt,X(1)-X(0),3);
+  ctx.font='12px Overpass,sans-serif';ctx.fillStyle='#a9b2bd';ctx.textBaseline='top';ctx.textAlign='center';for(const h of [0,6,12,18,24])ctx.fillText(h+':00',Math.min(Math.max(X(h/24),16),CW-18),yt+7);
+  if(sims){const x=X(sims[0].clock/86400);ctx.fillStyle='#fff';ctx.fillRect(x-1,yt-8-S.sc.length*5,2,14+S.sc.length*5)}
+  $('#mapLegend').textContent=`Each scenario has its own colour. Buses above a line run from start to end; buses below run back. A bus fills with colour as it fills with riders. The ticks above the clock show every departure in the day.`}
+const hhmm=t=>{const m=Math.floor(t/60);return `${String(Math.floor(m/60)%24).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`};
+function stopAnim(){if(anim)cancelAnimationFrame(anim.raf);anim=null;$('#watch').textContent='Watch all lines'}
+$('#watch').onclick=()=>{if(anim){stopAnim();return}const seed=+$('#seed').value,sims=S.sc.map(s=>makeSim(num(s),seed));anim={sims};$('#watch').textContent='Stop';
+  const start=Math.max(...sims.map(m=>m.clock));const alld=()=>sims.every(m=>m.done());
+  for(const m of sims)while(m.clock<start)m.step(5);
+  const live=()=>{drawMap(sims);$('#lvClock').textContent=hhmm(Math.max(0,sims[0].clock))};
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){while(!alld())sims.forEach(m=>m.step(5));live();stopAnim();return}
+  const tick=()=>{const k=+$('#spd').value;for(let i=0;i<k&&!alld();i++)sims.forEach(m=>m.step(5));live();
+    if(alld()){stopAnim();$('#status').textContent='Animated day finished. Use “Run all scenarios” for averaged scores.';return}anim.raf=requestAnimationFrame(tick)};tick()};
+
+/* ---------- sensitivity sweep ---------- */
+const SV={n:{vals:[3,5,8,10,12,15,20,25,30,35,40,50,60],lab:'Number of stops'},h:{vals:[5,8,10,12,15,20,30,45,60,90,120],lab:'Headway (minutes)'},A:{vals:[0,1,2,3,4,5,6,7,8,9,10],lab:'Accessibility scale (A)'}};
+$('#sweep').onclick=()=>{const v=$('#swVar').value,vals=SV[v].vals,seed=+$('#seed').value,out=S.sc.map(()=>[]);let i=0,j=0;$('#sweep').disabled=true;
+  const step=()=>{if(i>=S.sc.length){sweep={v,data:out};$('#sweep').disabled=false;$('#status').textContent='Sensitivity sweep done.';drawSweep();return}
+    const p=num(S.sc[i]);if(v==='n')p.stopList=null;if(v==='h'){p.hp=null;p.times0=null;p.times1=null}p[v]=vals[j];out[i].push({x:vals[j],b:runReps(p,seed,3).bli});
+    $('#status').textContent=`Sweep: ${S.sc[i].name}, ${SV[v].lab.toLowerCase()} = ${vals[j]}`;if(++j>=vals.length){j=0;i++}setTimeout(step,0)};step()};
+const sw=$('#sw'),swTip=$('#swTip');
+function drawSweep(){const W=sw.clientWidth,H=sw.clientHeight;if(!W)return;const sm=W<520,L=sm?34:44,R=sm?14:140,T=16,B=40;
+  if(!sweep||sweep.data.length!==S.sc.length){sw.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="15" fill="var(--mute)">Choose an input and press “Run sensitivity sweep”</text>`;return}
+  const vals=SV[sweep.v].vals,x0=vals[0],x1=vals[vals.length-1],x=v=>L+(v-x0)/(x1-x0)*(W-L-R),y=v=>T+(1-v/100)*(H-T-B);
+  let g='';for(const v of [0,25,50,75,100])g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="13" fill="var(--mute)">${v}</text>`;
+  const xt=sm?[vals[0],vals[Math.floor(vals.length/2)],x1]:vals.filter((_,k)=>k%2===0||k===vals.length-1);for(const v of xt)g+=`<text x="${x(v)}" y="${H-B+20}" text-anchor="middle" font-size="13" fill="var(--mute)">${v}</text>`;
+  g+=`<text x="${(L+W-R)/2}" y="${H-3}" text-anchor="middle" font-size="13" fill="var(--mute)">${SV[sweep.v].lab}</text>`;
+  const ends=sweep.data.map((d,i)=>({i,y:y(d[d.length-1].b)})).sort((a,b)=>a.y-b.y);for(let k=1;k<ends.length;k++)ends[k].y=Math.max(ends[k].y,ends[k-1].y+15);
+  sweep.data.forEach((d,i)=>{const s=S.sc[i],c=col(s),best=d.reduce((a,p)=>p.b>a.b?p:a);g+=`<path d="${d.map((p,k)=>(k?'L':'M')+x(p.x)+' '+y(p.b)).join('')}" fill="none" stroke="${c}" stroke-width="2"/><circle cx="${x(best.x)}" cy="${y(best.b)}" r="5" fill="${c}" stroke="var(--bg)" stroke-width="2"/>`;
+    if(!sm)g+=`<text x="${W-R+8}" y="${ends.find(e=>e.i===i).y+4}" font-size="13" fill="var(--ink)">${esc(s.name.slice(0,18))}</text>`});
+  g+=`<line id="swx" y1="${T}" y2="${H-B}" stroke="var(--mute)" visibility="hidden"/><rect x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent" id="swh"/>`;sw.innerHTML=g;
+  const h=sw.querySelector('#swh'),xl=sw.querySelector('#swx');
+  h.onpointermove=e=>{const px=e.clientX-sw.getBoundingClientRect().left;let j=0,bd=1e9;vals.forEach((v,k)=>{const d=Math.abs(x(v)-px);if(d<bd){bd=d;j=k}});
+    xl.setAttribute('x1',x(vals[j]));xl.setAttribute('x2',x(vals[j]));xl.setAttribute('visibility','visible');swTip.style.display='block';
+    swTip.textContent=`${SV[sweep.v].lab} ${vals[j]} · `+sweep.data.map((d,i)=>`${S.sc[i].name}: ${fmt(d[j].b,1)}`).join(' · ');
+    const tw=swTip.offsetWidth;swTip.style.left=Math.min(Math.max(0,x(vals[j])-tw/2),W-tw)+'px';swTip.style.top='0px'};
+  h.onpointerleave=()=>{swTip.style.display='none';xl.setAttribute('visibility','hidden')}}
+const ro2=new ResizeObserver(drawSweep);ro2.observe(sw);
+
+/* ---------- environment table, CSV, save/load ---------- */
+$('#envTbl thead').innerHTML='<tr><th>Target (sub-score it sets)</th>'+Object.values(ENVS).map(l=>`<th>${l}</th>`).join('')+'</tr>';
+$('#envTbl tbody').innerHTML=[['r<sub>ref</sub> capture rate (S<sub>U</sub>)','rRef',2],['p<sub>ref</sub> potential usage, % (S<sub>P</sub>)','pRef',0],['d<sub>target</sub> stop spacing, mi (S<sub>S</sub>)','sTarget',2],['k<sub>ref</sub> riders per mile per day (S<sub>L</sub>)','kRef',0],['Walking distance (mi)','walkR',2],['Driving speed (mph)','carSpeed',0],['Bus speed (mph)','busSpeed',0]].map(([l,k,d])=>`<tr><td>${l}</td>${Object.keys(ENVS).map(e=>`<td>${fmt(ENV[e][k],d)}</td>`).join('')}</tr>`).join('');
+function csv(){const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;const out=[['Measure',...S.sc.map(s=>s.name)].map(q).join(',')];
+  for(const r of ROWS)if(r.length>1)out.push([q(r[0]),...S.sc.map((_,i)=>q(cell(i,r)))].join(','));
+  out.push('',q('Inputs'));for(const f of FL)out.push([q(f[1]),...S.sc.map(s=>q(s[f[0]]))].join(','));
+  out.push('',q('Weights'));for(const [k,l] of WL)out.push([q(l),q(S.w[k])].join(','));return out.join('\n')}
+async function copyText(t,btn,box,label){try{await navigator.clipboard.writeText(t);btn.textContent='Copied';setTimeout(()=>btn.textContent=label,1500)}catch(e){box.style.display='block';box.value=t;box.select()}}
+$('#copy').onclick=()=>copyText(csv(),$('#copy'),$('#csvBox'),'Copy results as CSV');
+$('#exp').onclick=()=>{const t=JSON.stringify({bli:2,w:S.w,sc:S.sc},null,1);$('#ioBox').value=t;copyText(t,$('#exp'),$('#ioBox'),'Copy setup')};
+$('#imp').onclick=()=>{try{const o=JSON.parse($('#ioBox').value);if(!o||!Array.isArray(o.sc)||!o.sc.length||o.sc.length>6)throw 0;
+  S={w:{...S.w,...(o.w||{})},sc:o.sc.map((s,i)=>({...fresh(ENV[s.env]?s.env:'suburban',{}),...s,c:i%6}))};results=[];sweep=null;save();select(0);renderW();renderAll();$('#ioMsg').textContent=`Loaded ${S.sc.length} scenario${S.sc.length>1?'s':''}.`}
+  catch(e){$('#ioMsg').textContent='That text is not a saved setup. Copy one with “Copy setup” first.'}};
+renderW();select(0);renderAll();setTimeout(()=>$('#run').click(),60);
+}
+</script>
+</body></html>
