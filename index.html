@@ -58,7 +58,7 @@ button.go{background:var(--c0);border-color:var(--c0);color:#fff}button:disabled
   <p class="kick">Version 1.0 · December 2026</p>
   <h1>The Bus Line Index (BLI) simulator</h1>
   
-  <nav class="toc scroll" aria-label="Sections"><a href="#equation">1. Equation</a><a href="#data">2. Data</a><a href="#results">3. Results</a><a href="#sensitivity">4. Sensitivity</a><a href="#inputs">5. Inputs</a></nav>
+  <nav class="toc scroll" aria-label="Sections"><a href="#equation">1. Equation</a><a href="#results">2. Results</a><a href="#sensitivity">3. Sensitivity</a><a href="#inputs">4. Inputs</a></nav>
   <div class="top">
     <div class="panel map">
       <p class="cap dark"><b>Figure 1</b><br><i>Simulated service day for each scenario</i></p><div class="maphead"><span id="mapName"></span><span>Clock <b id="lvClock">—</b></span></div>
@@ -81,7 +81,7 @@ button.go{background:var(--c0);border-color:var(--c0);color:#fff}button:disabled
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
 .chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .chips button span{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-right:8px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px;align-items:start}
+.grid{columns:3 340px;column-gap:14px}.grid>details{break-inside:avoid;margin:0 0 14px;display:block}
 details{border:1px solid var(--line);border-radius:12px;background:var(--panel)}
 summary{cursor:pointer;font-weight:800;padding:12px 16px;min-height:44px;list-style-position:inside}
 details>div{padding:0 16px 12px}
@@ -118,14 +118,14 @@ dl.terms{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr);gap:12
 dl.terms dt{font-weight:800}dl.terms dd{margin:0;max-width:78ch}
 .notes li{margin-bottom:6px;max-width:80ch}
 @media(max-width:600px){dl.terms{grid-template-columns:1fr}dl.terms dd{margin-bottom:8px}}
-</style><style>.src li{margin-bottom:6px;max-width:85ch}</style><style>#ioBox{display:block;min-height:140px}</style><style>
+</style><style>.src li{margin-bottom:6px;max-width:85ch}</style><style>#ioBox{display:block;min-height:90px}</style><style>
 .narrow{max-width:900px}
 .cap{margin:22px 0 8px;font-size:16px;line-height:1.4}.cap.dark{margin:0 0 8px;color:#fff}.cap.dark i{color:var(--signmute)}
 caption{text-align:left;padding:0 0 10px;font-size:16px;line-height:1.4;caption-side:top}
 .steps li{margin-bottom:8px;max-width:80ch}
 .eq .big2{font-size:clamp(16px,2vw,20px);font-weight:600;margin-top:8px;white-space:nowrap}
 .eqs{margin:18px 0;padding:6px 20px;border-inline-start:4px solid var(--c0);overflow-x:auto}.eqs p{margin:6px 0;white-space:nowrap;font-size:17px}.eqs .gap{margin-top:16px}
-table.vars td:first-child{white-space:nowrap;min-width:0;font-weight:600}table.vars td,table.vars th{white-space:normal;text-align:left}
+table.vars,#envTbl{margin-top:28px}table.vars td:first-child{white-space:nowrap;min-width:0;font-weight:600}table.vars td,table.vars th{white-space:normal;text-align:left}
 .refs p{padding-left:2.2em;text-indent:-2.2em;margin:0 0 12px;max-width:85ch;overflow-wrap:anywhere}
 @media print{.sign{background:#fff;color:#000}.sign *{color:#000!important}.panel{background:#fff;border:1px solid #999}.ctl,.toc,#inputs,#save-sec,button,.addrow,select{display:none!important}.band{padding:16px 0}section{break-inside:avoid-page}}
 </style>
@@ -170,29 +170,8 @@ table.vars td:first-child{white-space:nowrap;min-width:0;font-weight:600}table.v
   <p class="small muted"><i>Note.</i> Each target is the value that earns a sub-score of 1. They are working estimates for this study, not published standards. Every sub-score is capped at 1.</p>
 </div></section>
 
-<section class="band rule" id="data"><div class="wrap narrow">
-  <h2>2. Route 115 data</h2>
-  <div class="scroll"><table class="vars"><caption><b>Table 4</b><br><i>Data used for the Route 115 scenarios</i></caption>
-  <thead><tr><th>Item</th><th>Value</th><th>Source</th></tr></thead><tbody>
-  <tr><td>Route length</td><td>13.2 miles, via Belair Rd</td><td>List of MTA Maryland bus routes (Wikipedia)</td></tr>
-  <tr><td>Stops</td><td>30 toward Downtown, 31 toward Perry Hall</td><td><a href="https://www.mta.maryland.gov/schedule/115">MTA schedule</a></td></tr>
-  <tr><td>Trips from Perry Hall</td><td>6:10, 6:45, 7:13, 7:42 am (weekdays)</td><td><a href="https://www.mta.maryland.gov/schedule/115">MTA schedule</a></td></tr>
-  <tr><td>Trips from Downtown</td><td>4:13, 4:35, 4:55, 5:15 pm (weekdays)</td><td><a href="https://www.mta.maryland.gov/schedule/115">MTA schedule</a></td></tr>
-  <tr><td>Run time</td><td>45 min (6:10 am trip), 55 min (4:13 pm trip)</td><td><a href="https://www.mta.maryland.gov/schedule/115">MTA schedule</a></td></tr>
-  <tr><td>Annual riders</td><td>47,088 (2023), 53,768 (2024)</td><td>List of MTA Maryland bus routes (Wikipedia)</td></tr>
-  <tr><td>Weekday riders</td><td>≈ 214 (53,768 ÷ 251 weekdays)</td><td>Calculated</td></tr>
-  <tr><td>Perry Hall population</td><td>29,409 (2020)</td><td><a href="https://planning.maryland.gov/MSDC/Documents/Census/Census2020/DHC/PLACE_2460975.pdf">2020 Census</a></td></tr>
-  <tr><td>Land area, density</td><td>6.94 sq mi, 4,239 people per sq mi</td><td><a href="https://planning.maryland.gov/MSDC/Documents/Census/Census2020/DHC/PLACE_2460975.pdf">2020 Census</a></td></tr>
-  <tr><td>Workers commuting by transit</td><td>1.9%</td><td><a href="https://planning.maryland.gov/MSDC/Documents/American_Community_Survey/2020-2024/PLACE_2460975_ACS_2020-2024.PDF">ACS 2020–2024</a></td></tr>
-  <tr><td>Households with no vehicle</td><td>3.3%</td><td><a href="https://planning.maryland.gov/MSDC/Documents/American_Community_Survey/2020-2024/PLACE_2460975_ACS_2020-2024.PDF">ACS 2020–2024</a></td></tr>
-  <tr><td>Average commute</td><td>28.9 min</td><td><a href="https://planning.maryland.gov/MSDC/Documents/American_Community_Survey/2020-2024/PLACE_2460975_ACS_2020-2024.PDF">ACS 2020–2024</a></td></tr>
-  <tr><td>Calibrated bus speed</td><td>19 mph</td><td>Fitted to the 50-min run time</td></tr>
-  <tr><td>Calibrated highest bus share</td><td>0.75</td><td>Fitted to 214 weekday riders</td></tr>
-  <tr><td>Rush-hour main direction</td><td>75%</td><td>Assumed</td></tr>
-  <tr><td>Stop distances, accessibility rating (4), bus capacity (57)</td><td>See inputs</td><td>Estimated</td></tr>
-  </tbody></table></div>
-</div></section><section class="band rule" id="results"><div class="wrap">
-  <div class="row between"><h2>3. Results</h2><button id="copy">Copy results as CSV</button></div>
+<section class="band rule" id="results"><div class="wrap">
+  <div class="row between"><h2>2. Results</h2><button id="copy">Copy results as CSV</button></div>
   <p class="muted small" id="resNote"></p>
   <p class="cap"><b>Figure 2</b><br><i>Sub-scores for each scenario (0 = worst, 1 = best)</i></p>
   <div class="key" id="key1"></div>
@@ -204,17 +183,17 @@ table.vars td:first-child{white-space:nowrap;min-width:0;font-weight:600}table.v
     <div><p class="cap"><b>Figure 4</b><br><i id="hrTitle">Boardings by hour</i></p><p class="small muted" style="margin:0">All stops and both directions, for the selected line.</p>
       <div class="hr" id="hr" role="img" aria-label="Figure 4: boardings by hour"></div><div class="hrx"><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div></div>
   </div>
-  <div class="scroll"><table id="tbl"><caption><b>Table 5</b><br><i>Every measure for each scenario</i></caption><thead></thead><tbody></tbody></table></div>
+  <div class="scroll"><table id="tbl"><caption><b>Table 4</b><br><i>Every measure for each scenario</i></caption><thead></thead><tbody></tbody></table></div>
   <textarea class="out" id="csvBox" readonly aria-label="CSV results"></textarea>
 </div></section><section class="band rule sw" id="sensitivity"><div class="wrap">
-  <h2>4. Sensitivity analysis</h2>
+  <h2>3. Sensitivity analysis</h2>
   
   <div class="row"><select id="swVar" aria-label="Input to vary"><option value="n">Number of stops</option><option value="h">Headway (minutes)</option><option value="A">Accessibility scale</option></select><button id="sweep">Run sensitivity sweep</button></div>
   <p class="cap"><b>Figure 5</b><br><i>BLI as one input changes</i></p><div class="key" id="key2"></div>
   <div class="fig" id="swFig"><svg id="sw" role="img" aria-label="BLI sensitivity chart"></svg><div class="tip" id="swTip"></div></div>
 </div></section>
 <section class="band rule" id="inputs"><div class="wrap">
-  <h2>5. Scenario inputs</h2>
+  <h2>4. Scenario inputs</h2>
   
   <div class="chips" id="chips"></div>
   <div class="addrow" style="margin-bottom:16px">
@@ -448,7 +427,7 @@ $('#form').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;
   s[k]=e.target.value;if(k==='env'){/* keep targets until the button is pressed */}
   save();if(k==='name'){renderChips();renderBoard()}if(['stopsText','n','D'].includes(k))stopNote();if(['n','D','origin','dest','stopsText','times0','times1','h','hp','spanStart','spanEnd','name'].includes(k)&&!anim)drawMap(null)});
 $('#form').addEventListener('click',e=>{if(e.target.id==='envBtn'){applyEnv(S.sc[sel]);save();renderForm();$('#status').textContent=`Loaded ${ENVS[S.sc[sel].env].toLowerCase()} targets for ${S.sc[sel].name}.`}});
-function renderW(){$('#wts').innerHTML=WL.map(([k,l,L])=>`<label>w<sub>${L}</sub> ${l}<input type="number" step="1" min="0" data-w="${k}" value="${esc(S.w[k])}"></label>`).join('');wsum()}
+function renderW(){$('#wts').innerHTML=WL.map(([k,l,L])=>`<label><span>w<sub>${L}</sub> ${l}</span><input type="number" step="1" min="0" data-w="${k}" value="${esc(S.w[k])}"></label>`).join('');wsum()}
 function wsum(){const t=WL.reduce((a,[k])=>a+(+S.w[k]||0),0);$('#eqBig').innerHTML='Current weights: BLI = 100 × ('+WL.map(([k,,L])=>`${t?((+S.w[k]||0)/t).toFixed(2):'0.00'} S<sub>${L}</sub>`).join(' + ')+')';$('#wsum').textContent=`Total ${fmt(t,0)}. `+WL.map(([k,l])=>`${l} ${t?fmt((+S.w[k]||0)/t*100,0):0}%`).join(' · ')}
 $('#wts').addEventListener('input',e=>{const k=e.target.dataset.w;if(!k)return;S.w[k]=e.target.value;save();wsum();
   results.forEach((m,i)=>{if(m)m.bli=bliFrom(m.S,{...S.w})});renderAll()});
@@ -576,7 +555,7 @@ $('#exp').onclick=()=>{const t=JSON.stringify({bli:2,w:S.w,sc:S.sc},null,1);$('#
 $('#imp').onclick=()=>{try{const o=JSON.parse($('#ioBox').value);if(!o||!Array.isArray(o.sc)||!o.sc.length||o.sc.length>6)throw 0;
   S={w:{...S.w,...(o.w||{})},sc:o.sc.map((s,i)=>({...fresh(ENV[s.env]?s.env:'suburban',{}),...s,c:i%6}))};results=[];sweep=null;save();select(0);renderW();renderAll();$('#ioMsg').textContent=`Loaded ${S.sc.length} scenario${S.sc.length>1?'s':''}.`}
   catch(e){$('#ioMsg').textContent='That text is not a saved setup. Copy one with “Copy setup” first.'}};
-renderW();select(0);renderAll();setTimeout(()=>$('#run').click(),60);
+renderW();select(0);renderAll();setTimeout(()=>{$('#run').click();const w=setInterval(()=>{if(!$('#run').disabled&&results.every(Boolean)){clearInterval(w);$('#sweep').click()}},200)},60);
 }
 </script>
 </body></html>
