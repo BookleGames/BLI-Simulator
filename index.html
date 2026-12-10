@@ -55,10 +55,10 @@ button.go{background:var(--c0);border-color:var(--c0);color:#fff}button:disabled
 @media(max-width:900px){.top{grid-template-columns:1fr}}
 </style>
 <header class="sign band"><div class="wrap">
-  <p class="kick">AP Research · Online research instrument · Version 1.0, December 2026</p>
+  <p class="kick">Version 1.0 · December 2026</p>
   <h1>The Bus Line Index (BLI) simulator</h1>
-  <p class="sub">An instrument for a design-based study of bus transit in Maryland. It simulates one service day of a bus line, scores the line with the Bus Line Index from 0 to 100, and compares the current Route 115 (Perry Hall to Downtown Baltimore) with a proposed redesign. Results load automatically using 10 simulated days and random seed 1.</p>
-  <nav class="toc scroll" aria-label="Sections"><a href="#purpose">1. Purpose</a><a href="#equation">2. Equation</a><a href="#method">3. Method</a><a href="#data">4. Data</a><a href="#results">5. Results</a><a href="#sensitivity">6. Sensitivity</a><a href="#limitations">7. Limitations</a><a href="#inputs">8. Inputs</a><a href="#references">References</a></nav>
+  
+  <nav class="toc scroll" aria-label="Sections"><a href="#equation">1. Equation</a><a href="#data">2. Data</a><a href="#results">3. Results</a><a href="#sensitivity">4. Sensitivity</a><a href="#inputs">5. Inputs</a></nav>
   <div class="top">
     <div class="panel map">
       <p class="cap dark"><b>Figure 1</b><br><i>Simulated service day for each scenario</i></p><div class="maphead"><span id="mapName"></span><span>Clock <b id="lvClock">—</b></span></div>
@@ -66,7 +66,7 @@ button.go{background:var(--c0);border-color:var(--c0);color:#fff}button:disabled
       <div class="legend" id="mapLegend"></div>
     </div>
     <div class="panel board"><p class="cap dark"><b>Table 1</b><br><i>BLI score for each scenario</i></p><div id="board"></div>
-      <p class="small" style="color:var(--signmute);margin:8px 0 0"><i>Note.</i> Bands: below 40 weak, 40–59 needs improvement, 60–79 adequate, 80 and above strong. Tick marks show 40, 60 and 80. These bands are working thresholds set for this study. ± is one standard deviation across runs.</p></div>
+      <p class="small" style="color:var(--signmute);margin:8px 0 0"><i>Note.</i> Bands: below 40 weak, 40–59 needs improvement, 60–79 adequate, 80 and above strong. Tick marks show 40, 60 and 80. ± is one standard deviation across runs.</p></div>
   </div>
   <div class="ctl">
     <button class="go" id="run">Run all scenarios</button>
@@ -129,19 +129,9 @@ table.vars td:first-child{white-space:nowrap;min-width:0;font-weight:600}table.v
 .refs p{padding-left:2.2em;text-indent:-2.2em;margin:0 0 12px;max-width:85ch;overflow-wrap:anywhere}
 @media print{.sign{background:#fff;color:#000}.sign *{color:#000!important}.panel{background:#fff;border:1px solid #999}.ctl,.toc,#inputs,#save-sec,button,.addrow,select{display:none!important}.band{padding:16px 0}section{break-inside:avoid-page}}
 </style>
-<section class="band" id="purpose"><div class="wrap narrow">
-  <h2>1. Purpose and how to use this instrument</h2>
-  <p>Bus service in the United States is planned in many different ways, and no single measure compares one route with another. The Bus Line Index (BLI) combines six factors into one score from 0 to 100: usage, potential usage, accessibility, trip time, number of stops and total distance. This page puts the BLI into practice. A simulation produces each factor from a model of real riders and buses, so a proposed change can be tested before it is built.</p>
-  <ol class="steps">
-    <li>Read the scores in Table 1. They were produced when the page opened.</li>
-    <li>Press <b>Watch all lines</b> to see one simulated day (Figure 1). Each scenario has its own colour.</li>
-    <li>Compare the six sub-scores (Figure 2) and every measure (Table 5).</li>
-    <li>Change any input in Section 8 and press <b>Run all scenarios</b> to test your own version.</li>
-    <li>Use the same seed and number of runs to reproduce any result exactly.</li>
-  </ol>
-</div></section>
-<section class="band rule" id="equation"><div class="wrap narrow">
-  <h2>2. The Bus Line Index equation</h2>
+
+<section class="band" id="equation"><div class="wrap narrow">
+  <h2>1. The Bus Line Index equation</h2>
   <div class="eq"><div class="big">BLI = 100 × (w<sub>U</sub>S<sub>U</sub> + w<sub>P</sub>S<sub>P</sub> + w<sub>A</sub>S<sub>A</sub> + w<sub>T</sub>S<sub>T</sub> + w<sub>S</sub>S<sub>S</sub> + w<sub>L</sub>S<sub>L</sub>) ÷ Σw</div>
   <div class="big2" id="eqBig"></div>
   <p class="small muted" style="margin:.6em 0 0">Each S is a sub-score from 0 (worst) to 1 (best), so the BLI runs from 0 to 100. The second line shows the weights currently in use as shares of their total.</p></div>
@@ -179,31 +169,31 @@ table.vars td:first-child{white-space:nowrap;min-width:0;font-weight:600}table.v
   <div class="scroll"><table id="envTbl"><caption><b>Table 3</b><br><i>Reference targets by environment</i></caption><thead></thead><tbody></tbody></table></div>
   <p class="small muted"><i>Note.</i> Each target is the value that earns a sub-score of 1. They are working estimates for this study, not published standards. Every sub-score is capped at 1.</p>
 </div></section>
-<section class="band rule" id="method"><div class="wrap narrow">
-  <h2>3. Simulation method</h2>
-  <p>The simulation is an agent-based model written in JavaScript. Each simulated day runs in 5-second steps and follows every rider and bus.</p>
-  <ol class="steps">
-    <li><b>Potential trips.</b> People within walking distance of a stop (¼ mile in suburbs) make trips through the day, with morning and evening peaks. Overlapping walking areas around nearby stops are counted once.</li>
-    <li><b>Mode choice.</b> Each person compares the bus with driving and takes the bus with probability c<sub>max</sub> × (1 − e + e·A/10) × min(1, T<sub>car</sub> ÷ T<sub>bus</sub>)<sup>β</sup>. So ridership is produced by the model, not typed in. Because A appears here and as S<sub>A</sub>, accessibility affects the BLI twice. The setting e controls how strong this effect is.</li>
-    <li><b>Service.</b> Buses leave each terminal on a real timetable or a headway. They slow down for random traffic, wait while riders board and get off, and leave riders behind when full.</li>
-    <li><b>Timing.</b> A rider takes the bus closest to when they want to travel, earlier or later, but only if it is within one hour. Otherwise the trip is lost. In rush hours, a set share of trips head in the main commuting direction.</li>
-    <li><b>Waiting.</b> When buses come every 15 minutes or less often, riders plan around the timetable. They arrive 2–8 minutes early, and a schedule delay of headway ÷ 4 is added to their trip time.</li>
-    <li><b>Scoring.</b> The measured riders and trip times become the six sub-scores. The mean and standard deviation are reported over repeated days with different random seeds.</li>
-    <li><b>Validation.</b> % error = |simulated − observed| ÷ observed, for weekday riders and end-to-end run time.</li>
-  </ol>
-</div></section>
+
 <section class="band rule" id="data"><div class="wrap narrow">
-  <h2>4. Data and calibration for Route 115</h2>
-  <p>The “Route 115 now” scenario uses the public data below. Values not listed are working estimates, noted under Limitations. The “Route 115 proposed” scenario keeps the same corridor and changes the service, stops, accessibility and speed.</p>
-  <ul class="src">
-    <li><b>Stops and timetable:</b> 30 stops toward Downtown and 31 toward Perry Hall. Weekday trips leave Perry Hall Blvd &amp; Haylock Ct at 6:10, 6:45, 7:13 and 7:42 am, and leave Saratoga St &amp; Paca St at 4:13, 4:35, 4:55 and 5:15 pm. The 6:10 trip takes 45 minutes and the 4:13 trip takes 55. <a href="https://www.mta.maryland.gov/schedule/115">MTA schedule</a>.</li>
-    <li><b>Length:</b> 13.2 miles, weekday rush hours only. Ridership was 47,088 in 2023 and 53,768 in 2024. 53,768 ÷ about 251 weekdays ≈ 214 riders per weekday, which is the observed value used for validation. Source: Wikipedia list of MTA bus routes, to be checked against MTA ridership data (<a href="https://www.mta.maryland.gov/performance-improvement">MTA performance page</a>).</li>
-    <li><b>Perry Hall (the region):</b> 29,409 people (2020 Census) on 6.94 square miles, or 4,239 people per square mile. 1.9% of workers commute by transit, 3.3% of households have no vehicle, and the average commute is 28.9 minutes (ACS 2020–2024). Sources: <a href="https://planning.maryland.gov/MSDC/Documents/Census/Census2020/DHC/PLACE_2460975.pdf">2020 Census profile</a>, <a href="https://planning.maryland.gov/MSDC/Documents/American_Community_Survey/2020-2024/PLACE_2460975_ACS_2020-2024.PDF">ACS 2020–2024 profile</a>.</li>
-        <li><b>Calibration:</b> bus speed (19 mph) and the highest share choosing the bus (0.75) were tuned until the model matched the observed 214 riders per weekday and a 50-minute run. 75% of rush-hour trips are assumed to head toward Downtown in the morning and back in the evening, because Route 115 is a commuter route.</li>
-  </ul>
+  <h2>2. Route 115 data</h2>
+  <div class="scroll"><table class="vars"><caption><b>Table 4</b><br><i>Data used for the Route 115 scenarios</i></caption>
+  <thead><tr><th>Item</th><th>Value</th><th>Source</th></tr></thead><tbody>
+  <tr><td>Route length</td><td>13.2 miles, via Belair Rd</td><td>List of MTA Maryland bus routes (Wikipedia)</td></tr>
+  <tr><td>Stops</td><td>30 toward Downtown, 31 toward Perry Hall</td><td><a href="https://www.mta.maryland.gov/schedule/115">MTA schedule</a></td></tr>
+  <tr><td>Trips from Perry Hall</td><td>6:10, 6:45, 7:13, 7:42 am (weekdays)</td><td><a href="https://www.mta.maryland.gov/schedule/115">MTA schedule</a></td></tr>
+  <tr><td>Trips from Downtown</td><td>4:13, 4:35, 4:55, 5:15 pm (weekdays)</td><td><a href="https://www.mta.maryland.gov/schedule/115">MTA schedule</a></td></tr>
+  <tr><td>Run time</td><td>45 min (6:10 am trip), 55 min (4:13 pm trip)</td><td><a href="https://www.mta.maryland.gov/schedule/115">MTA schedule</a></td></tr>
+  <tr><td>Annual riders</td><td>47,088 (2023), 53,768 (2024)</td><td>List of MTA Maryland bus routes (Wikipedia)</td></tr>
+  <tr><td>Weekday riders</td><td>≈ 214 (53,768 ÷ 251 weekdays)</td><td>Calculated</td></tr>
+  <tr><td>Perry Hall population</td><td>29,409 (2020)</td><td><a href="https://planning.maryland.gov/MSDC/Documents/Census/Census2020/DHC/PLACE_2460975.pdf">2020 Census</a></td></tr>
+  <tr><td>Land area, density</td><td>6.94 sq mi, 4,239 people per sq mi</td><td><a href="https://planning.maryland.gov/MSDC/Documents/Census/Census2020/DHC/PLACE_2460975.pdf">2020 Census</a></td></tr>
+  <tr><td>Workers commuting by transit</td><td>1.9%</td><td><a href="https://planning.maryland.gov/MSDC/Documents/American_Community_Survey/2020-2024/PLACE_2460975_ACS_2020-2024.PDF">ACS 2020–2024</a></td></tr>
+  <tr><td>Households with no vehicle</td><td>3.3%</td><td><a href="https://planning.maryland.gov/MSDC/Documents/American_Community_Survey/2020-2024/PLACE_2460975_ACS_2020-2024.PDF">ACS 2020–2024</a></td></tr>
+  <tr><td>Average commute</td><td>28.9 min</td><td><a href="https://planning.maryland.gov/MSDC/Documents/American_Community_Survey/2020-2024/PLACE_2460975_ACS_2020-2024.PDF">ACS 2020–2024</a></td></tr>
+  <tr><td>Calibrated bus speed</td><td>19 mph</td><td>Fitted to the 50-min run time</td></tr>
+  <tr><td>Calibrated highest bus share</td><td>0.75</td><td>Fitted to 214 weekday riders</td></tr>
+  <tr><td>Rush-hour main direction</td><td>75%</td><td>Assumed</td></tr>
+  <tr><td>Stop distances, accessibility rating (4), bus capacity (57)</td><td>See inputs</td><td>Estimated</td></tr>
+  </tbody></table></div>
 </div></section><section class="band rule" id="results"><div class="wrap">
-  <div class="row between"><h2>5. Results</h2><button id="copy">Copy results as CSV</button></div>
-  <p class="muted" id="resNote">Press “Run all scenarios” to fill this in. Values are averages over all runs.</p>
+  <div class="row between"><h2>3. Results</h2><button id="copy">Copy results as CSV</button></div>
+  <p class="muted small" id="resNote"></p>
   <p class="cap"><b>Figure 2</b><br><i>Sub-scores for each scenario (0 = worst, 1 = best)</i></p>
   <div class="key" id="key1"></div>
   <div class="dots" id="dots"></div>
@@ -217,52 +207,29 @@ table.vars td:first-child{white-space:nowrap;min-width:0;font-weight:600}table.v
   <div class="scroll"><table id="tbl"><caption><b>Table 5</b><br><i>Every measure for each scenario</i></caption><thead></thead><tbody></tbody></table></div>
   <textarea class="out" id="csvBox" readonly aria-label="CSV results"></textarea>
 </div></section><section class="band rule sw" id="sensitivity"><div class="wrap">
-  <h2>6. Sensitivity analysis</h2>
-  <p class="muted">Changes one input across a range, holds everything else fixed, and re-scores every scenario (3 runs per point). It shows the best number of stops or headway, and how much the accessibility rating changes the result. Sweeping stops uses evenly spaced stops, even if you entered a stop list.</p>
+  <h2>4. Sensitivity analysis</h2>
+  
   <div class="row"><select id="swVar" aria-label="Input to vary"><option value="n">Number of stops</option><option value="h">Headway (minutes)</option><option value="A">Accessibility scale</option></select><button id="sweep">Run sensitivity sweep</button></div>
   <p class="cap"><b>Figure 5</b><br><i>BLI as one input changes</i></p><div class="key" id="key2"></div>
   <div class="fig" id="swFig"><svg id="sw" role="img" aria-label="BLI sensitivity chart"></svg><div class="tip" id="swTip"></div></div>
-</div></section><section class="band rule" id="limitations"><div class="wrap narrow">
-  <h2>7. Limitations</h2>
-  <ul class="steps">
-    <li>The targets in Table 3, the weights and the accessibility rating are the researcher's choices. Section 6 shows how much each one changes the result.</li>
-    <li>The BLI has no cost term. The proposed Route 115 needs more buses and trips than today, which is not reflected in its score.</li>
-    <li>Treating Perry Hall as the region leaves out the Baltimore neighbourhoods the route also passes through.</li>
-    <li>Stop distances are estimated from a map, and ridership is a yearly total divided by weekdays.</li>
-    <li>Riders choose between bus and car only. Walking, cycling and other transit routes are not modelled.</li>
-  </ul>
 </div></section>
 <section class="band rule" id="inputs"><div class="wrap">
-  <h2>8. Scenario inputs</h2>
-  <p class="muted">Each scenario is one bus line in one place. Pick an environment to load reference targets that fit that kind of place, so a rural route isn't judged against a city one. Each value used for Route 115 is listed in Section 4. Change any value and press “Run all scenarios” at the top to re-score.</p>
+  <h2>5. Scenario inputs</h2>
+  
   <div class="chips" id="chips"></div>
   <div class="addrow" style="margin-bottom:16px">
     <select id="addEnv" aria-label="Environment for new scenario"><option value="dense">Dense urban</option><option value="urban">Urban</option><option value="suburban" selected>Suburban</option><option value="rural">Rural</option></select>
     <button id="add">Add scenario</button><button id="dup">Duplicate selected</button><button id="del">Delete selected</button><button id="reset">Reset to examples</button>
   </div>
   <div class="grid" id="form"></div>
-  <h3>Table 4. Equation weights (shared by every scenario)</h3>
-  <p class="muted small" style="margin:0">All scenarios use the same weights so their scores can be compared. The weights are divided by their total, so only their proportions matter.</p>
+  <h3>Equation weights (shared by every scenario)</h3>
+  
   <div class="wts" id="wts"></div><p class="small muted" id="wsum"></p>
 </div></section><section class="band rule" id="save-sec"><div class="wrap">
   <h2>Save and load a setup</h2>
-  <p class="muted">Inputs are kept in this browser automatically. To move a setup to another device or share it, copy it as text, then paste it here and load it.</p>
+  
   <div class="row"><button id="exp">Copy setup</button><button id="imp">Load pasted setup</button><span class="small muted" id="ioMsg"></span></div>
   <textarea class="out" id="ioBox" aria-label="Setup text" placeholder="Paste a copied setup here"></textarea>
-</div></section><section class="band rule" id="references"><div class="wrap narrow">
-  <h2>References</h2>
-  <div class="refs">
-  <p>C40 Knowledge. (2021, August). <i>How to make public transport an attractive option in your city</i>. https://www.c40knowledgehub.org/s/article/How-to-make-public-transport-an-attractive-option-in-your-city</p>
-  <p>Kumar, C., &amp; Ganguly, A. (2018). Travelling together but differently: Comparing variations in public transit user mode choice attributes across New Delhi and New York. <i>Theoretical and Empirical Researches in Urban Management, 13</i>(3), 54–73. http://www.jstor.org/stable/26472536</p>
-  <p>Maryland Department of Planning. (n.d.-a). <i>2020 Census profile of general population and housing characteristics: Perry Hall CDP, Maryland</i>. https://planning.maryland.gov/MSDC/Documents/Census/Census2020/DHC/PLACE_2460975.pdf</p>
-  <p>Maryland Department of Planning. (n.d.-b). <i>2020–2024 American Community Survey 5-year estimates: Perry Hall CDP, Maryland</i>. https://planning.maryland.gov/MSDC/Documents/American_Community_Survey/2020-2024/PLACE_2460975_ACS_2020-2024.PDF</p>
-  <p>Maryland Transit Administration. (n.d.-a). <i>115: Downtown – Perry Hall</i> [Bus schedule]. https://www.mta.maryland.gov/schedule/115</p>
-  <p>Maryland Transit Administration. (n.d.-b). <i>Performance improvement: Ridership</i>. https://www.mta.maryland.gov/performance-improvement</p>
-  <p>Ogilvie, D., Panter, J., Guell, C., Jones, A., Mackett, R., &amp; Griffin, S. (2016). <i>Evaluating new transport infrastructure</i>. NIHR Journals Library. https://www.ncbi.nlm.nih.gov/books/NBK338169/</p>
-  <p>Smith, L. B., et al. (2023). <i>More than one in five adults with limited public transit access forgo health care because of transportation barriers</i>. Urban Institute. http://www.jstor.org/stable/resrep68341</p>
-  <p>U.S. Census Bureau. (n.d.). <i>QuickFacts: Perry Hall CDP, Maryland</i>. https://www.census.gov/quickfacts/fact/table/perryhallcdpmaryland</p>
-  <p>Wikipedia contributors. (2026). List of MTA Maryland bus routes. In <i>Wikipedia</i>. https://en.wikipedia.org/wiki/MTA_Maryland_bus_routes</p>
-  </div>
 </div></section>
 
 <script>
@@ -509,7 +476,7 @@ function renderTable(){$('#tbl thead').innerHTML=`<tr><th>Measure</th>${S.sc.map
 function renderDots(){const k=S.sc.map(s=>`<span style="--c:${col(s)}">${esc(s.name)}</span>`).join('');$('#key1').innerHTML=k;$('#key2').innerHTML=k;
   const c=S.sc.length;$('#dots').innerHTML=SUB.map(([k,l,L])=>`<div class="dr"><div>S<sub>${L}</sub> ${l}</div><div class="tk">${S.sc.map((s,i)=>{const m=results[i];if(!m)return '';const v=Math.max(0,Math.min(1,m.S[k]));
     return `<b style="--c:${col(s)};left:${v*100}%;top:${50+(i-(c-1)/2)*Math.min(8,22/c)}%" title="${esc(s.name)}: ${fmt(v,2)}"></b>`}).join('')}</div></div>`).join('');
-  const r=results.find(Boolean);if(r)$('#resNote').textContent=`Averages over ${r.reps} simulated day${r.reps>1?'s':''} per scenario. Hover a dot to see its value; every value is also in the table below.`}
+  const r=results.find(Boolean);if(r)$('#resNote').textContent=`Averages over ${r.reps} simulated day${r.reps>1?'s':''} per scenario.`}
 function renderAll(){sizeMap();if(!anim)drawMap(null);renderChips();renderBoard();renderDots();renderTable();renderLocal();drawSweep()}
 
 /* ---------- load profile + hourly boardings for the selected line ---------- */
